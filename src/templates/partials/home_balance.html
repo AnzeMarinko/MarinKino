@@ -12,7 +12,7 @@
     <article class="home-balance-item">
       <span class="home-card-icon"><i class="bi bi-moon-stars" aria-hidden="true"></i></span>
       <h3>Določi čas za odklop</h3>
-      <p>{% if current_user.is_admin %}Za skrbnika je nočni zaklep obvezen. Privzeti urnik je 00:00–05:00; začetek in konec lahko premakneš za največ eno uro.{% else %}Če želiš omejiti nočno uporabo, vklopi zaklep vsebin s privzetim urnikom 00:00–05:00 ali izberi svoje ure. To je ločeno od temne teme.{% endif %}</p>
+      <p>{% if current_user.is_admin %}Za skrbnika je nočni zaklep obvezen. Privzeti urnik je 00:00–05:00. Daljši zaklep lahko trajno shraniš; omilitev do ene ure na vsaki meji velja le za današnji dan, do polnoči.{% else %}Če želiš omejiti nočno uporabo, vklopi zaklep vsebin s privzetim urnikom 00:00–05:00 ali izberi svoje ure. To je ločeno od temne teme.{% endif %}</p>
       <p>Film, ki bi se končal pozneje kot 15 minut pred zaklepom, dobi opozorilo. Blog ob nočnem zaklepu ostane dostopen; Zdravje in nastavitve lahko vedno odpreš.</p>
       <a href="/account/settings#usage-title">Uredi omejitve uporabe <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </article>

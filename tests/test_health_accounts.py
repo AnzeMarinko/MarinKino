@@ -106,17 +106,18 @@ def test_admin_cannot_disable_activity_and_legacy_flag_cannot_bypass(gated):
 
 
 @pytest.mark.parametrize(
-    "start,end,valid",
+    "start,end,expected_start,expected_end",
     [
-        ("23:00", "04:00", True),
-        ("01:00", "06:00", True),
-        ("22:59", "05:00", False),
-        ("01:01", "05:00", False),
-        ("00:00", "06:01", False),
-        ("00:00", "03:59", False),
+        ("23:00", "04:00", "23:00", "05:00"),
+        ("01:00", "06:00", "00:00", "06:00"),
+        ("22:59", "05:00", "22:59", "05:00"),
+        ("21:00", "08:00", "21:00", "08:00"),
+        ("01:01", "05:00", "00:00", "05:00"),
+        ("00:00", "06:01", "00:00", "06:01"),
+        ("00:00", "03:59", "00:00", "05:00"),
     ],
 )
-def test_admin_schedule_read_policy(start, end, valid):
+def test_admin_schedule_read_policy(start, end, expected_start, expected_end):
     from types import SimpleNamespace
 
     user = SimpleNamespace(
@@ -128,15 +129,11 @@ def test_admin_schedule_read_policy(start, end, valid):
         },
     )
     result = usage_preferences(user)
-    assert result == (
-        user.usage_lock
-        if valid
-        else {
-            "enabled": True,
-            "start": "00:00",
-            "end": "05:00",
-        }
-    )
+    assert result == {
+        "enabled": True,
+        "start": expected_start,
+        "end": expected_end,
+    }
     user.usage_lock["enabled"] = False
     assert usage_preferences(user)["enabled"]
 

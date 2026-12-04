@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 
 import security_cache
 import security_http
+from static_assets import init_static_assets
 
 
 class User(UserMixin):
@@ -321,6 +322,17 @@ def test_authenticated_pages_are_not_cached_and_bootstrap_must_change_password(
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/password/change")
     assert http.client.get("/password/change").status_code == 200
+
+
+def test_app_version_bypasses_password_change_and_statistics(http):
+    init_static_assets(http.app)
+    with http.client.session_transaction() as session:
+        session["_user_id"] = "bootstrap"
+    response = http.client.get("/app-version")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert set(response.json) == {"version"}
+    assert stats_fields(http.redis) == set()
 
 
 def test_gold_chart_provider_is_confined_to_successful_admin_page(http):

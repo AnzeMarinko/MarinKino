@@ -24,7 +24,9 @@
             }
             return;
         }
-        const remaining = schedule.nextStart(now) - now;
+        const nextStart = schedule.nextStart(now);
+        const upcoming = schedule.preferencesAt(nextStart);
+        const remaining = nextStart - now;
         let banner = document.getElementById("admin-night-warning");
         const movieWarning = document.getElementById("admin-movie-duration-warning");
         if (!lockPage && schedule.config.enabled && remaining <= 10 * 60000 && document.body && (!movieWarning || movieWarning.hidden)) {
@@ -39,7 +41,7 @@
             if (banner.parentElement !== host) host.appendChild(banner);
             banner.classList.toggle("usage-fullscreen-warning", Boolean(fullscreen));
             const minutes = Math.ceil(remaining / 60000);
-            banner.textContent = `Nočni počitek: zaklep ob ${schedule.config.start} čez ${minutes} min, do ${schedule.config.end}. Blog ostane dostopen.`;
+            banner.textContent = `Nočni počitek: zaklep ob ${upcoming.start} čez ${minutes} min, do ${upcoming.end}. Blog ostane dostopen.`;
         } else if (banner) banner.remove();
         timer = setTimeout(check, Math.min(30000, 60000 - now.getSeconds() * 1000 - now.getMilliseconds()));
     }

@@ -22,7 +22,9 @@
         const rate = video && Number.isFinite(video.playbackRate) && video.playbackRate > 0 ? video.playbackRate : 1;
         const remaining = Math.max(0, duration - position) / rate;
         const now = new Date();
-        const limit = new Date(schedule.nextStart(now).getTime() - 15 * 60000);
+        const nextStart = schedule.nextStart(now);
+        const upcoming = schedule.preferencesAt(nextStart);
+        const limit = new Date(nextStart.getTime() - 15 * 60000);
         const finish = new Date(now.getTime() + remaining * 1000);
         const late = schedule.config.enabled && !schedule.locked(now) && video && (!config.collection || selected) && Number.isFinite(remaining) && remaining > 0 && finish > limit;
         warning.hidden = !late;
@@ -33,11 +35,11 @@
             if (fullscreen) {
                 if (warning.parentElement !== fullscreen) fullscreen.appendChild(warning);
                 warning.classList.add("usage-fullscreen-warning");
-                warning.textContent = `Film do ${time} · zaklep ${schedule.config.start}. Priporočeni konec do ${cutoff}.`;
+                warning.textContent = `Film do ${time} · zaklep ${upcoming.start}. Priporočeni konec do ${cutoff}.`;
             } else {
                 if (warning.previousSibling !== origin) origin.after(warning);
                 warning.classList.remove("usage-fullscreen-warning");
-                warning.textContent = `Predvideni konec filma: ${time} po uri naprave, kar presega ${cutoff} (15 minut pred zaklepom). Vsebine se zaklenejo ob ${schedule.config.start}, do ${schedule.config.end}. Blog in uporabniške nastavitve ostanejo dostopni. Izračun upošteva preostali čas in hitrost predvajanja, brez dodatnih postankov.`;
+                warning.textContent = `Predvideni konec filma: ${time} po uri naprave, kar presega ${cutoff} (15 minut pred zaklepom). Vsebine se zaklenejo ob ${upcoming.start}, do ${upcoming.end}. Blog in uporabniške nastavitve ostanejo dostopni. Izračun upošteva preostali čas in hitrost predvajanja, brez dodatnih postankov.`;
             }
             document.getElementById("admin-night-warning")?.remove();
         }

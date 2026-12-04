@@ -319,16 +319,33 @@ def test_usage_lock_preferences_are_independent_and_persistent(account):
 
 
 @pytest.mark.parametrize(
-    "mode,start,end,valid",
+    "mode,start,end,baseline",
     [
-        ("disabled", "00:00", "05:00", False),
-        ("custom", "23:00", "04:00", True),
-        ("custom", "01:00", "06:00", True),
-        ("custom", "22:59", "05:00", False),
-        ("custom", "00:00", "06:01", False),
+        ("disabled", "00:00", "05:00", None),
+        ("custom", "23:00", "04:00", ("23:00", "05:00")),
+        ("custom", "01:00", "06:00", ("00:00", "06:00")),
+        ("custom", "22:59", "05:00", ("22:59", "05:00")),
+        ("custom", "00:00", "06:01", ("00:00", "06:01")),
+        ("custom", "21:00", "08:00", ("21:00", "08:00")),
+        ("custom", "01:00", "04:00", ("00:00", "05:00")),
+        ("custom", "01:01", "08:00", None),
+        ("custom", "21:00", "03:59", None),
+        ("custom", "12:00", "13:00", None),
+        ("custom", "05:00", "04:00", ("05:00", "05:00")),
+        ("custom", "05:00", "05:00", ("05:00", "05:00")),
+        ("custom", "00:00", "00:00", ("00:00", "00:00")),
     ],
 )
-def test_admin_night_lock_write_bounds(account, mode, start, end, valid):
+def test_admin_night_lock_write_bounds(
+    account, monkeypatch, mode, start, end, baseline
+):
+    import usage_lock
+
+    monkeypatch.setattr(
+        usage_lock,
+        "device_local_now",
+        lambda: datetime(2026, 10, 14, 12, tzinfo=timezone.utc),
+    )
     account.users["alice"]["is_admin"] = True
     response = account.client.post(
         "/account/settings",
@@ -339,12 +356,63 @@ def test_admin_night_lock_write_bounds(account, mode, start, end, valid):
             "usage_end": end,
         },
     )
-    assert response.status_code == (302 if valid else 400)
-    if valid:
-        assert account.users["alice"]["usage_lock"] == {
+    assert response.status_code == (302 if baseline else 400)
+    if baseline:
+        expected = {
             "enabled": True,
-            "start": start,
-            "end": end,
+            "start": baseline[0],
+            "end": baseline[1],
         }
+        if baseline != (start, end):
+            expected["temporary"] = {
+                "enabled": True,
+                "start": start,
+                "end": end,
+                "date": "2026-10-14",
+            }
+        assert account.users["alice"]["usage_lock"] == expected
+        page = account.client.get("/account/settings")
+        assert f'value="{start}"' in page.text
+        assert f'value="{end}"' in page.text
+        if "temporary" in expected:
+            assert "Začasna omilitev velja za 2026-10-14" in page.text
     else:
         assert "usage_lock" not in account.users["alice"]
+
+
+def test_admin_settings_restore_baseline_next_day_and_reset_clears_override(
+    account, monkeypatch
+):
+    import usage_lock
+
+    clock = [datetime(2026, 10, 14, 12, tzinfo=timezone.utc)]
+    monkeypatch.setattr(usage_lock, "device_local_now", lambda: clock[0])
+    account.users["alice"]["is_admin"] = True
+    response = account.client.post(
+        "/account/settings",
+        data={
+            "settings_section": "usage_lock",
+            "usage_mode": "custom",
+            "usage_start": "21:00",
+            "usage_end": "04:00",
+        },
+    )
+    assert response.status_code == 302
+    assert "Začasna omilitev" in account.client.get("/account/settings").text
+    clock[0] += timedelta(days=1)
+    page = account.client.get("/account/settings")
+    assert 'id="usage-start" name="usage_start" type="time" value="21:00"' in (
+        page.text
+    )
+    assert 'id="usage-end" name="usage_end" type="time" value="05:00"' in (
+        page.text
+    )
+    assert "Začasna omilitev" not in page.text
+    response = account.client.post(
+        "/account/settings",
+        data={"settings_section": "usage_lock", "usage_mode": "default"},
+    )
+    assert response.status_code == 302
+    assert account.users["alice"]["usage_lock"] == {
+        "enabled": True, "start": "00:00", "end": "05:00"
+    }

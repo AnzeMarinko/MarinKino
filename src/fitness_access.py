@@ -31,6 +31,7 @@ ESSENTIAL_ENDPOINTS = frozenset(
     {
         "static",
         "csrf_token",
+        "app_version",
         "auth.login",
         "auth.logout",
         "auth.welcome",
@@ -56,7 +57,7 @@ def device_night_locked():
         local = fitness.now_local().astimezone(ZoneInfo(unquote(name)))
     except (ZoneInfoNotFoundError, ValueError):
         return False
-    return is_locked(usage_preferences(current_user), local)
+    return is_locked(usage_preferences(current_user, local=local), local)
 
 
 class AccessCache:

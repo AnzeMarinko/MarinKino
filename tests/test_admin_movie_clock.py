@@ -9,6 +9,7 @@ from test_fitness import browser as browser_fixture
 from test_fitness import ui as ui_fixture
 
 import fitness
+import usage_lock
 
 ui = ui_fixture
 browser = browser_fixture
@@ -89,6 +90,25 @@ def test_movie_warning_markup_is_available_to_all_users(film):
     assert response.status_code == 200
     assert "admin_movie_clock.js" in response.text
     assert "admin-movie-duration-warning" in response.text
+
+
+def test_browser_movie_warning_uses_schedule_after_temporary_expiry(
+    film, browser, monkeypatch
+):
+    from playwright.sync_api import expect
+
+    now = datetime(2026, 10, 14, 22, 15, tzinfo=fitness.LOCAL_ZONE)
+    monkeypatch.setattr(usage_lock, "device_local_now", lambda: now)
+    film.app.config["USAGE_LOCK"] = usage_lock.admin_schedule_for_storage(
+        {"enabled": True, "start": "01:00", "end": "08:00"}, local=now
+    )
+    page = browser.page
+    page.clock.set_fixed_time(now)
+    page.goto(browser.base + "/movies/play/test/clock?minutes=120")
+    warning = page.locator("#admin-movie-duration-warning")
+    expect(warning).to_be_visible()
+    expect(warning).to_contain_text("presega 23:45")
+    expect(warning).to_contain_text("ob 00:00, do 08:00")
 
 
 @pytest.mark.parametrize("mode", ["mp4", "hls"])

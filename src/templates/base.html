@@ -31,6 +31,9 @@
 {% endif %}
 
 {% if not is_for_mail %}
+  {% if config.APP_VERSION %}
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer src="{{ url_for('static', filename='js/app_updates.js') }}" data-version="{{ config.APP_VERSION }}" data-version-url="{{ url_for('app_version') }}"></script>
+  {% endif %}
   <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer src="{{ url_for('static', filename='js/form_feedback.js') }}"></script>
   {% if request.blueprint not in ['fitness', 'legacy_fitness'] %}{% include "partials/fingerprint.html" %}{% endif %}
 {% endif %}

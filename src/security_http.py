@@ -84,6 +84,7 @@ def init_security(app, limiter):
                 "auth.logout",
                 "static",
                 "csrf_token",
+                "app_version",
                 "healthz",
             }
         ):
@@ -171,7 +172,7 @@ def record_response(response, redis):
     """Keep bounded route counters without visitor IPs or geolocation."""
     if request.blueprint in {"fitness", "legacy_fitness"}:
         return response
-    if request.endpoint in {"static", "healthz", "csrf_token"}:
+    if request.endpoint in {"static", "healthz", "csrf_token", "app_version"}:
         return response
     if (
         "/file/" in request.path

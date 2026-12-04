@@ -25,7 +25,12 @@ from device_sessions import MAX_ADMIN_DEVICES, MAX_DEVICES, DeviceSessionStore
 from mail_jobs import queue_mail
 from security_http import rate_limit_identity
 from security_storage import atomic_write_json, locked_path, serialized_json
-from usage_lock import admin_schedule_valid, default_usage_lock
+from usage_lock import (
+    admin_schedule_for_storage,
+    admin_schedule_valid,
+    default_usage_lock,
+    resolve_usage_preferences,
+)
 from utils import (
     find_user_by_email,
     is_current_admin_view,
@@ -662,12 +667,12 @@ def account_preferences():
             "night_theme", DEFAULT_NIGHT_THEME
         )
     user_data = users.get(current_user.get_id(), {})
-    lock = user_data.get("usage_lock") or default_usage_lock(
-        user_data.get("is_admin", False)
-    )
-    if user_data.get("is_admin") and not admin_schedule_valid(lock):
-        lock = default_usage_lock(True)
-    return {"night_theme": preferences, "usage_lock": lock}
+    return {
+        "night_theme": preferences,
+        "usage_lock": resolve_usage_preferences(
+            user_data.get("usage_lock"), user_data.get("is_admin", False)
+        ),
+    }
 
 
 @auth_bp.route("/account/settings", methods=["GET", "POST"])
@@ -689,12 +694,16 @@ def account_settings():
         elif mode == "custom":
             start = request.form.get(f"{prefix}_start", "")
             end = request.form.get(f"{prefix}_end", "")
+            full_day_lock = (
+                section == "usage_lock"
+                and users[current_user.id].get("is_admin")
+            )
             if (
                 not all(
                     re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t)
                     for t in (start, end)
                 )
-                or start == end
+                or (start == end and not full_day_lock)
             ):
                 flash("Vnesi različni veljavni uri začetka in konca.", "error")
                 return render_template("account_settings.html"), 400
@@ -707,11 +716,15 @@ def account_settings():
             and not admin_schedule_valid(preferences)
         ):
             flash(
-                "Skrbnik zaklepa ne more izklopiti. Začetek in konec "
-                "lahko prilagodi za največ eno uro od 00:00–05:00.",
+                "Skrbnik zaklepa ne more izklopiti. Začetek je lahko "
+                "najpozneje ob 01:00, konec najprej ob 04:00. "
+                "Daljši zaklep je dovoljen; krajši od privzetega "
+                "00:00–05:00 velja le do današnje polnoči.",
                 "error",
             )
             return render_template("account_settings.html"), 400
+        if section == "usage_lock" and users[current_user.id].get("is_admin"):
+            preferences = admin_schedule_for_storage(preferences)
         with locked_path(users_file):
             users[current_user.id][section] = preferences
             save_users()

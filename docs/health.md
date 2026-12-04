@@ -19,9 +19,17 @@ backups under the deployment's existing controls.
 Regular accounts may enable activity-based access restrictions. Separate rolling
 calendar-day windows define minimum endurance sessions and strength/cardio
 sessions. Administrators cannot disable activity enforcement or their usage lock.
-Their usage-lock start must remain within one hour of midnight and its end within
-one hour of 05:00. Existing invalid administrator preferences fall back to the
-mandatory default.
+Administrators may persist stricter usage schedules, including 21:00–08:00.
+Relaxations beyond the 00:00–05:00 default allow a start up to 01:00 and an end
+as early as 04:00, and expire at midnight on the device-local calendar date when
+saved. With mixed schedules, stricter boundaries persist: 21:00–04:00 reverts to
+21:00–05:00. The browser also expires temporary settings without a page reload;
+movie warnings use the schedule effective at the next lock. Without a valid
+device time zone, saving uses Europe/Ljubljana. Undated legacy relaxations revert
+to the default boundary while preserving stricter boundaries. Invalid schedules
+fall back to the mandatory default. Restoring defaults clears temporary changes.
+Equal administrator usage-lock times mean a full-day lock, including baselines
+formed by extending nearly full-day schedules to include the default window.
 
 Birth information is stored as YYYY-MM only. Age is recalculated by month; no
 exact birthday or permanently stored age is required. BMI reference bands are

@@ -29,9 +29,10 @@
     </section>
     <section class="admin-panel" aria-labelledby="usage-title">
       <h2 id="usage-title">Omejitev uporabe strani</h2>
-      {% if current_user.is_admin %}<p class="auth-help">Skrbnik zaklepa ne more izklopiti. Začetek lahko premakne med 23:00 in 01:00, konec med 04:00 in 06:00.</p>{% endif %}
+      {% if current_user.is_admin %}<p class="auth-help">Skrbnik zaklepa ne more izklopiti. Daljši zaklep (npr. 21:00–08:00) se lahko trajno shrani. Krajši od privzetega 00:00–05:00 velja le za današnji dan, do polnoči po lokalni uri naprave: začetek največ do 01:00 in konec najprej ob 04:00.</p>{% endif %}
       <p class="auth-description">V izbranem času zakleni vsebine razen bloga. Nastavitve računa ostanejo dostopne. Urnik uporablja lokalno uro naprave. Privzeti urnik: 00:00–05:00.</p>
       {% set lock = usage_lock|default({'enabled': false, 'start': '00:00', 'end': '05:00'}) %}
+      {% if lock.temporary_date %}<p class="auth-help" role="status">Začasna omilitev velja za {{ lock.temporary_date }} do polnoči. Nato se samodejno obnovi zaklep {{ lock.fallback.start }}–{{ lock.fallback.end }}.</p>{% endif %}
       <form method="post" action="/account/settings" class="auth-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="settings_section" value="usage_lock">
@@ -42,7 +43,7 @@
         </select>
         <div class="auth-field"><label for="usage-start">Začetek zaklepa</label><input id="usage-start" name="usage_start" type="time" value="{{ lock.start }}" required></div>
         <div class="auth-field"><label for="usage-end">Konec zaklepa</label><input id="usage-end" name="usage_end" type="time" value="{{ lock.end }}" required></div>
-        <p class="auth-help">Urnik lahko sega čez polnoč. Če bi se film končal pozneje kot 15 minut pred zaklepom, se prikaže opozorilo.</p>
+        <p class="auth-help">Urnik lahko sega čez polnoč. {% if current_user.is_admin %}Enaki uri pomenita celodnevni zaklep. {% endif %}Če bi se film končal pozneje kot 15 minut pred zaklepom, se prikaže opozorilo.</p>
         <button class="auth-primary" type="submit">Shrani omejitev uporabe</button>
       </form>
       <form method="post" action="/account/settings" class="auth-form">

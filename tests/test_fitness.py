@@ -426,6 +426,17 @@ def test_access_blocks_content_without_recent_activity(gated):
         assert ui.client.get(path).status_code == 200
 
 
+def test_app_version_available_despite_activity_and_night_locks(gated):
+    from static_assets import init_static_assets
+
+    init_static_assets(gated.app)
+    assert gated.client.get("/app-version").status_code == 200
+    gated.client.set_cookie("marinkino_device_timezone", "Pacific/Honolulu")
+    response = gated.client.get("/app-version")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+
+
 def test_redirect_flashes_once_and_fitness_does_not_check_access(gated):
     from fitness_access import access_cache
 
