@@ -223,7 +223,9 @@ def test_browser_private_health_profile_and_weights(ui, browser):
     page.locator("#fitness-min_weight_kg").fill("65")
     page.locator("#fitness-max_weight_kg").fill("85")
     page.locator("#fitness-target-weight").fill("75")
-    page.get_by_role("button", name="Shrani nastavitve", exact=True).first.click()
+    page.get_by_role(
+        "button", name="Shrani nastavitve", exact=True
+    ).first.click()
     expect(page.locator("#fitness-reference")).to_contain_text("59,9–81 kg")
     assert state(ui)["profile"]["birth_month"] == "1990-04"
     page.reload()
@@ -329,6 +331,26 @@ def test_browser_private_reference_dark_contrast(ui, browser):
     band = page.locator(".fitness-reference-bands [data-band='1']").first
     expect(band).to_have_css("background-color", "rgb(45, 40, 34)")
     expect(band).to_have_css("color", "rgb(182, 228, 188)")
+    reference = page.locator("#fitness-reference")
+    for value in (
+        "Pas/višina 0,4–0,5",
+        "Pas/višina 0,5–0,6",
+        "Pas/višina 0,6–0,7",
+    ):
+        expect(reference).to_contain_text(value)
+    bmi_help = reference.locator(".fitness-bmi-help p")
+    expect(bmi_help).not_to_be_visible()
+    reference.get_by_label("Kako izračunamo ITM?").click()
+    expect(bmi_help).to_be_visible()
+    expect(bmi_help).to_contain_text("75 kg ÷ (1,80 m × 1,80 m) ≈ 23,1")
+    reference.get_by_label("Kako izračunamo ITM?").click()
+    expect(bmi_help).not_to_be_visible()
+    help_text = reference.locator(".fitness-ratio-help p")
+    expect(help_text).not_to_be_visible()
+    reference.get_by_label("Kako izračunamo razmerje pas/višina?").click()
+    expect(help_text).to_be_visible()
+    expect(help_text).to_contain_text("90 cm ÷ 180 cm = 0,5")
+
     page.locator("#fitness-reference").screenshot(
         path="/private/tmp/marinkino-health-reference-dark.png"
     )

@@ -55,7 +55,6 @@
   <section id="fitness-settings" class="admin-panel">
     <h2 class="mb-3">Osebni profil, cilji in dostop</h2>
     <form method="post" autocomplete="off" id="fitness-profile" class="fitness-profile-form">
-      <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
       <fieldset class="fitness-settings-group">
         <legend>Osebni podatki</legend>
         <div class="fitness-personal-grid">
@@ -74,6 +73,7 @@
         </div>
         <p class="form-text">Višina omogoči izračun ITM in pas/višina. Shranimo samo mesec in leto rojstva; starost se preračunava samodejno.</p>
       </fieldset>
+      <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
       <fieldset class="fitness-settings-group">
         <legend>Teža in obseg pasu</legend>
         <div class="fitness-settings-columns">
@@ -89,6 +89,7 @@
         <p class="form-text">Vsi cilji so neobvezni. Minimum, cilj in maksimum označimo na grafih; prazno polje odstrani oznako.</p>
         <details id="fitness-reference-details" class="fitness-settings-reference"><summary>Referenčni razponi ITM in pasu · pomoč pri izbiri ciljev</summary><div class="fitness-reference" id="fitness-reference" aria-live="polite"></div></details>
       </fieldset>
+      <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
       <fieldset class="fitness-settings-group">
         <legend>Aktivnost in omejitve dostopa</legend>
         <label class="form-label" for="fitness-enforce">Zaklep ob neopravljeni aktivnosti</label><select id="fitness-enforce" name="enforce_activity" class="form-select" {% if activity_required %}disabled{% endif %}><option value="false">Ne, samo spremljanje</option><option value="true" {% if activity_required %}selected{% endif %}>Da, zahtevaj spodnja minimuma</option></select>

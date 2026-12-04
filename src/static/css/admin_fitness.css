@@ -132,3 +132,9 @@ html[data-admin-night-theme] .health-page { --admin-soft: var(--night-raised); }
 .fitness-settings-group #fitness-enforce { max-width: 440px; }
 @media (max-width: 700px) { .fitness-settings-columns { grid-template-columns: minmax(0, 1fr); } .fitness-personal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fitness-birth-fields { grid-column: 1 / -1; } }
 @media (max-width: 360px) { .fitness-profile-form .fitness-settings-group { padding: .65rem; } .fitness-birth-fields .fitness-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.fitness-reference-heading { position: relative; display: flex; align-items: center; gap: .6rem; }
+.fitness-reference-help { flex-shrink: 0; }
+.fitness-reference-help summary { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--admin-border); border-radius: 50%; list-style: none; font-weight: 700; }
+.fitness-reference-help summary::-webkit-details-marker { display: none; }
+.fitness-reference-help p { position: absolute; top: 100%; left: 0; z-index: 8; width: min(440px, 100%); margin: 0; padding: .8rem; border: 1px solid var(--admin-border); border-radius: .6rem; background: var(--admin-soft); color: var(--admin-ink); box-shadow: 0 6px 18px #1233; }

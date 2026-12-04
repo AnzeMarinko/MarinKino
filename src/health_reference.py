@@ -53,6 +53,8 @@ def reference_ranges(profile, today):
             "label": label,
             "low_cm": round(height * low, 1),
             "high_cm": round(height * high, 1),
+            "ratio_low": low,
+            "ratio_high": high,
         }
         for label, low, high in WAIST_BANDS
     ]
