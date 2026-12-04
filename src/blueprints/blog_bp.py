@@ -593,12 +593,13 @@ def blog_post(post_id):
 
 @blog_bp.route("/blog/image/<file_name>")
 def blog_image_file(file_name):
-    if os.path.splitext(file_name)[1].lower() not in {
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".webp",
-    }:
+    mimetype = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }.get(os.path.splitext(file_name)[1].lower())
+    if mimetype is None:
         abort(404)
     try:
         _ = safe_path("data/blog_images", file_name)
@@ -615,19 +616,9 @@ def blog_image_file(file_name):
             f"/protected_blog_images{safe_filename}"
         )
 
-        lower_name = file_name.lower()
-        if lower_name.endswith(".jpg") or lower_name.endswith(".jpeg"):
-            response.headers["Content-Type"] = "image/jpeg"
-        elif lower_name.endswith(".png"):
-            response.headers["Content-Type"] = "image/png"
+        # Translation proxies must recognize derivatives as images, not HTML.
+        response.headers["Content-Type"] = mimetype
     else:
-        mimetype = None
-        lower_name = file_name.lower()
-        if lower_name.endswith(".jpg") or lower_name.endswith(".jpeg"):
-            mimetype = "image/jpeg"
-        elif lower_name.endswith(".png"):
-            mimetype = "image/png"
-
         response = send_from_directory(
             "../data/blog_images",
             file_name,

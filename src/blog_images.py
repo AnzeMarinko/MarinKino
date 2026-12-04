@@ -26,7 +26,8 @@ MAX_IMAGE_PIXELS = 50_000_000
 FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF", "HEIF", "AVIF")
 IMAGE_DIRECTORY = Path(__file__).resolve().parent.parent / "data/blog_images"
 RESPONSIVE_WIDTHS = (480, 960, 1600)
-RESPONSIVE_VERSION = 1
+# Refresh URLs previously cached with the incorrect HTML content type.
+RESPONSIVE_VERSION = 2
 
 
 class ImageUploadError(ValueError):

@@ -117,3 +117,25 @@ def test_existing_preparation_uses_referenced_images_and_skips_missing(
     assert blog_images.prepare_existing_images(posts, directory) == 1
     assert blog_images.image_sources("cover.jpg", directory)["srcset"]
     assert not blog_images.image_sources("unused.jpg", directory)["srcset"]
+
+
+def test_previous_image_urls_survive_mime_cache_refresh(tmp_path, monkeypatch):
+    original = tmp_path / "cover.jpg"
+    save_picture(original, size=(1000, 750))
+    monkeypatch.setattr(blog_images, "RESPONSIVE_VERSION", 1)
+    previous = blog_images.prepare_responsive_images(original)
+    original_bytes = original.read_bytes()
+    monkeypatch.setattr(blog_images, "RESPONSIVE_VERSION", 2)
+    # Old manifests cannot select URLs carrying cached HTML response headers.
+    assert blog_images.image_sources(original.name, tmp_path) == {
+        "src": original.name,
+        "srcset": [],
+    }
+    current = blog_images.prepare_responsive_images(original)
+    assert current["src"] != previous["src"]
+    assert "-responsive-v2-" in current["src"]
+    assert original.read_bytes() == original_bytes
+    assert all(
+        (tmp_path / item["filename"]).is_file() for item in previous["srcset"]
+    )
+    assert blog_images.image_sources(original.name, tmp_path) == current

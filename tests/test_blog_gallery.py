@@ -8,6 +8,8 @@ from playwright.sync_api import expect
 from test_admin_memes_ui import browser as browser_fixture
 from test_blog_translation import blog as blog_fixture
 
+import blog_images
+
 ui = blog_fixture
 browser = browser_fixture
 
@@ -15,8 +17,6 @@ browser = browser_fixture
 def test_public_pages_use_prepared_images_without_replacing_original_links(
     gallery, tmp_path, monkeypatch
 ):
-    import blog_images
-
     monkeypatch.setattr(blog_images, "IMAGE_DIRECTORY", tmp_path)
     for index in range(1, 4):
         path = tmp_path / f"picture-{index}.jpg"

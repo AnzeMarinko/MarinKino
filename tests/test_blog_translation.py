@@ -262,3 +262,64 @@ def test_blog_mail_has_no_translation_control(blog):
         )
     assert not translation_links(html)
     assert "translation-notice" not in html
+
+
+@pytest.mark.parametrize(
+    "extension,mimetype",
+    [
+        ("jpg", "image/jpeg"),
+        ("jpeg", "image/jpeg"),
+        ("png", "image/png"),
+        ("webp", "image/webp"),
+        ("WEBP", "image/webp"),
+    ],
+)
+def test_production_blog_images_are_never_sent_as_translatable_html(
+    blog, tmp_path, monkeypatch, extension, mimetype
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(blog.module, "FLASK_ENV", "production")
+    directory = tmp_path / "data/blog_images"
+    directory.mkdir(parents=True)
+    filename = f"cover.{extension}"
+    (directory / filename).write_bytes(b"served by nginx")
+    response = blog.app.test_client().get(f"/blog/image/{filename}")
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == mimetype
+    assert (
+        response.headers["X-Accel-Redirect"]
+        == f"/protected_blog_images/{filename}"
+    )
+    assert response.data == b""
+
+
+def test_responsive_webp_retains_immutable_cache_and_image_type(
+    blog, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(blog.module, "FLASK_ENV", "production")
+    directory = tmp_path / "data/blog_images"
+    directory.mkdir(parents=True)
+    filename = "cover-responsive-v1-1234567890abcdef-960w.webp"
+    (directory / filename).write_bytes(b"served by nginx")
+    response = blog.app.test_client().get(f"/blog/image/{filename}")
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "image/webp"
+    assert (
+        response.headers["Cache-Control"]
+        == "public, max-age=31536000, immutable"
+    )
+
+
+@pytest.mark.parametrize(
+    "filename", ["missing.webp", "private.json", "script.html"]
+)
+def test_image_type_fix_keeps_missing_and_non_image_files_unavailable(
+    blog, tmp_path, monkeypatch, filename
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(blog.module, "FLASK_ENV", "production")
+    assert (
+        blog.app.test_client().get(f"/blog/image/{filename}").status_code
+        == 404
+    )
