@@ -69,6 +69,15 @@ def test_welcome_get_and_first_login_post(welcome):
     assert "42 filmov" in response.text
     assert "12 zbirk" in response.text
     assert "360 skladb" in response.text
+    assert 'class="home-balance"' in response.text
+    assert 'href="/account/settings#usage-title"' in response.text
+    assert 'href="/health"' in response.text
+    assert "Za skrbnika je nočni zaklep obvezen." in response.text
+    welcome.app.config["ADMIN"] = False
+    member = welcome.client.get("/welcome")
+    assert "Če želiš omejiti nočno uporabo" in member.text
+    assert "Izberi samo spremljanje" in member.text
+    welcome.app.config["ADMIN"] = True
     assert welcome.users["test-admin"]["first_login"] is True
     welcome.save.assert_not_called()
     response = welcome.client.post(

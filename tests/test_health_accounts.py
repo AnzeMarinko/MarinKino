@@ -209,14 +209,27 @@ def test_browser_private_health_profile_and_weights(ui, browser):
     page.get_by_role("tab", name="Nastavitve", exact=True).click()
     page.locator("#fitness-height").fill("180")
     page.locator("#fitness-sex").select_option("female")
-    page.locator("#fitness-birth-month").fill("1990-04")
+    page.locator("#fitness-birth-month-select").select_option("04")
+    page.locator("#fitness-birth-year").select_option("1990")
+    expect(page.locator("#fitness-birth-month-select option")).to_have_count(
+        13
+    )
+    years = page.locator("#fitness-birth-year option").evaluate_all(
+        "options => options.map(option => option.value).filter(Boolean)"
+    )
+    assert years == [str(year) for year in range(2016, 1925, -1)]
     expect(page.locator("#fitness-reference")).to_contain_text("59,9–81 kg")
     assert state(ui)["profile"]["birth_month"] is None
     page.locator("#fitness-min_weight_kg").fill("65")
     page.locator("#fitness-max_weight_kg").fill("85")
     page.locator("#fitness-target-weight").fill("75")
-    page.get_by_role("button", name="Shrani nastavitve", exact=True).click()
+    page.get_by_role("button", name="Shrani nastavitve", exact=True).first.click()
     expect(page.locator("#fitness-reference")).to_contain_text("59,9–81 kg")
+    assert state(ui)["profile"]["birth_month"] == "1990-04"
+    page.reload()
+    page.get_by_role("tab", name="Nastavitve", exact=True).click()
+    expect(page.locator("#fitness-birth-year")).to_have_value("1990")
+    expect(page.locator("#fitness-birth-month-select")).to_have_value("04")
     for width in (320, 390, 1280):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate(
@@ -312,13 +325,14 @@ def test_browser_private_reference_dark_contrast(ui, browser):
     )
     page.goto(browser.base + "/health")
     page.get_by_role("tab", name="Nastavitve", exact=True).click()
+    page.locator("#fitness-reference-details > summary").click()
     band = page.locator(".fitness-reference-bands [data-band='1']").first
     expect(band).to_have_css("background-color", "rgb(45, 40, 34)")
     expect(band).to_have_css("color", "rgb(182, 228, 188)")
     page.locator("#fitness-reference").screenshot(
         path="/private/tmp/marinkino-health-reference-dark.png"
     )
-    page.locator("#fitness-birth-month").fill("2012-04")
+    page.locator("#fitness-birth-year").select_option("2012")
     expect(page.locator("#fitness-reference")).to_contain_text("krivuljami")
     expect(page.locator(".fitness-reference-bands")).to_have_count(0)
     assert state(ui)["profile"]["birth_month"] == "1990-04"

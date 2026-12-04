@@ -1,10 +1,6 @@
-{% extends "base.html" %}
-{% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
-<main class="admin-page health-page" aria-labelledby="health-title"><div class="admin-shell">
-  <header class="admin-heading"><div><h1 id="health-title">{% block admin_title %}Zdravje{% endblock %}</h1><p class="admin-lead">{% block admin_description %}{% endblock %}</p></div></header>
-  <nav class="admin-nav" aria-label="Moj račun"><a href="/account/settings">Uporabniške nastavitve</a><a href="/account/history">Zgodovina</a><a href="/health" aria-current="page">Zdravje</a></nav>
-  {% block admin_content %}{% endblock %}
-</div></main>
-{% block admin_scripts %}{% endblock %}
-{% endblock %}
+{% extends "account_base.html" %}
+{% block account_page_class %}health-page{% endblock %}
+{% block account_title %}{% block admin_title %}Zdravje{% endblock %}{% endblock %}
+{% block account_description %}{% block admin_description %}{% endblock %}{% endblock %}
+{% block account_content %}{% block admin_content %}{% endblock %}{% endblock %}
+{% block account_scripts %}{% block admin_scripts %}{% endblock %}{% endblock %}

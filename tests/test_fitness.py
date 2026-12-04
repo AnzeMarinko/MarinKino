@@ -1260,7 +1260,7 @@ def test_browser_measurements_graphs_and_mobile_layout(ui, browser):
     assert state(ui)["measurements"][0]["after_bowel"] is True
     page.get_by_role("tab", name="Nastavitve").click()
     page.locator("#fitness-height").fill("180")
-    page.get_by_role("button", name="Shrani nastavitve").click()
+    page.get_by_role("button", name="Shrani nastavitve").first.click()
     page.get_by_role("tab", name="Pregled", exact=True).click()
     page.locator("#chart-bmi svg").wait_for()
     page.locator("#fitness-comparable").check()
@@ -1338,7 +1338,7 @@ def test_browser_goals_use_rolling_seven_days_and_persist(ui, browser):
     page.get_by_role("button", name="Cilji in višina", exact=True).click()
     page.locator("#fitness-aerobic-goal").fill("60")
     page.locator("#fitness-strength-goal").fill("3")
-    page.get_by_role("button", name="Shrani nastavitve").click()
+    page.get_by_role("button", name="Shrani nastavitve").first.click()
     page.wait_for_function(
         "document.querySelector('#fitness-progress').textContent"
         ".includes('35 / 60 min')"

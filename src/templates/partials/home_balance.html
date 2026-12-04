@@ -1,0 +1,29 @@
+{% if current_user.is_authenticated %}
+<section class="home-balance" aria-labelledby="home-balance-title">
+  <div class="home-section-heading"><div><p class="home-eyebrow">Razvedrilo in dobro počutje</p><h2 id="home-balance-title">Naj bo čas tudi za življenje zunaj zaslona.</h2></div></div>
+  <p class="home-balance-intro">Uredi si prijeten odmor, ohrani prostor za gibanje in počitek ter prilagodi MarinKino svojemu ritmu.</p>
+  <div class="home-balance-grid">
+    <article class="home-balance-item">
+      <span class="home-card-icon"><i class="bi bi-gear" aria-hidden="true"></i></span>
+      <h3>Nastavitve po tvoji meri</h3>
+      <p>Nočna tema se privzeto vključi med 23:00 in 05:00 po uri naprave. Izberi svoje ure ali izklopi samodejni preklop. Tu urediš tudi geslo in potrjeno spremembo e-naslova.</p>
+      <a href="/account/settings">Uporabniške nastavitve <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+    <article class="home-balance-item">
+      <span class="home-card-icon"><i class="bi bi-moon-stars" aria-hidden="true"></i></span>
+      <h3>Določi čas za odklop</h3>
+      <p>{% if current_user.is_admin %}Za skrbnika je nočni zaklep obvezen. Privzeti urnik je 00:00–05:00; začetek in konec lahko premakneš za največ eno uro.{% else %}Če želiš omejiti nočno uporabo, vklopi zaklep vsebin s privzetim urnikom 00:00–05:00 ali izberi svoje ure. To je ločeno od temne teme.{% endif %}</p>
+      <p>Film, ki bi se končal pozneje kot 15 minut pred zaklepom, dobi opozorilo. Blog ob nočnem zaklepu ostane dostopen; Zdravje in nastavitve lahko vedno odpreš.</p>
+      <a href="/account/settings#usage-title">Uredi omejitve uporabe <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+    <article class="home-balance-item">
+      <span class="home-card-icon"><i class="bi bi-heart-pulse" aria-hidden="true"></i></span>
+      <h3>Razgibaj svoj dan</h3>
+      <p>Med odmori vstani, pojdi na sprehod ali si vzemi čas za vadbo in počitek. V Zdravju zasebno spremljaj gibanje, meritve in svoje cilje.</p>
+      <p>Nastavi, koliko tekov ali kolesarjenj ter vadb za moč ali kardio želiš opraviti v izbranem številu dni. {% if current_user.is_admin %}Za skrbnika izpolnjevanje minimalne aktivnosti ostane obvezen pogoj za dostop.{% else %}Izberi samo spremljanje ali vključi pogojevanje dostopa do vsebin z opravljeno aktivnostjo.{% endif %}</p>
+      <a href="/health">Odpri Zdravje <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+  </div>
+  <p class="home-balance-footer">Uporabniške nastavitve, Zgodovino in Zdravje najdeš tudi v meniju svojega računa.</p>
+</section>
+{% endif %}

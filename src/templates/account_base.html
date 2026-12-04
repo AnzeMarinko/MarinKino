@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">
+{% block account_styles %}{% endblock %}
+{% endblock %}
+{% block content %}
+<main class="admin-page account-page {% block account_page_class %}{% endblock %}" aria-labelledby="account-page-title"><div class="admin-shell">
+  <header class="admin-heading"><div><h1 id="account-page-title">{% block account_title %}{% endblock %}</h1><p class="admin-lead">{% block account_description %}{% endblock %}</p></div></header>
+  <nav class="admin-nav" aria-label="Moj račun">
+    {% for href, label in [('/account/settings', 'Uporabniške nastavitve'), ('/account/history', 'Zgodovina'), ('/health', 'Zdravje')] %}
+    {% set active = request.path == href or (href == '/health' and request.blueprint in ['fitness', 'legacy_fitness']) %}
+    <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% block account_content %}{% endblock %}
+</div></main>
+{% block account_scripts %}{% endblock %}
+{% endblock %}

@@ -62,3 +62,18 @@
 @media (max-width: 767px) { .home-page { padding: 1.25rem .75rem 2rem; } .home-hero { grid-template-columns: 1fr; min-height: auto; border-radius: 1rem; } .home-hero-art { display: none; } .home-hero h1 { font-size: 2.75rem; } .home-featured-grid { grid-template-columns: 1fr; } .home-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; } .home-card { padding: 1rem; min-height: 230px; } .home-section-heading { margin-top: 1.75rem; } .home-section-heading > span { display: none; } .home-suggestions { flex-wrap: wrap; padding: 1rem; } .home-suggestions > div { flex: 1; min-width: 180px; } .home-suggestions a { margin-left: 0; } }
 @media (max-width: 359px) { .home-card-grid { grid-template-columns: 1fr; } .home-card { min-height: 190px; } }
 @media (prefers-reduced-motion: reduce) { .home-page * { transition: none !important; animation: none !important; } }
+
+.home-balance { margin: 1.5rem 0; padding: 1.4rem; border: 1px solid #dde5e9; border-radius: 1rem; background: #fff; }
+.home-balance .home-section-heading { margin: 0 0 .65rem; }
+.home-balance .home-section-heading h2 { font-size: clamp(1.2rem, 2.5vw, 1.6rem); }
+.home-balance-intro, .home-balance-footer { color: var(--home-muted); font-size: .82rem; line-height: 1.7; }
+.home-balance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.2rem; }
+.home-balance-item { display: flex; flex-direction: column; min-width: 0; }
+.home-balance-item h3 { margin: .8rem 0 .5rem; color: var(--home-ink); font-size: 1rem; font-weight: 700; }
+.home-balance-item p { color: var(--home-muted); font-size: .82rem; line-height: 1.7; margin: 0 0 .65rem; }
+.home-balance-item > a { display: inline-flex; align-items: center; gap: .5rem; width: fit-content; min-height: 44px; margin-top: auto; color: #286e75; font-size: .82rem; font-weight: 650; }
+.home-balance-footer { margin: 1rem 0 0; padding-top: .8rem; border-top: 1px solid #dde5e9; }
+html[data-admin-night-theme] .home-balance { background: var(--night-surface); border-color: var(--night-border); }
+html[data-admin-night-theme] .home-balance-footer { border-color: var(--night-border); }
+html[data-admin-night-theme] .home-balance-item > a { color: var(--night-accent); }
+@media (max-width: 767px) { .home-balance { padding: 1rem; } .home-balance-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .home-balance-item + .home-balance-item { padding-top: 1rem; border-top: 1px solid var(--bs-border-color, #dde5e9); } }

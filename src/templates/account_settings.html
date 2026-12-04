@@ -1,15 +1,14 @@
-{% extends "base.html" %}
+{% extends "account_base.html" %}
 {% set pagetitle = "Uporabniške nastavitve" %}
 {% from "partials/auth_fields.html" import password_field, password_help %}
-{% block page_styles %}
+{% block account_styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">
 {% endblock %}
-{% block content %}
-<main class="auth-page account-page">
-  <header class="account-heading"><h1>Uporabniške nastavitve</h1><p>Račun: {{ current_user.id }}</p><a href="/health">Zdravje →</a> · <a href="/account/history">Zgodovina ogledanih filmov →</a></header>
-  <div class="account-grid">
-    <section class="auth-card" aria-labelledby="night-title">
+{% block account_title %}Uporabniške nastavitve{% endblock %}
+{% block account_description %}Nastavitve računa {{ current_user.id }}, nočna tema, omejitve uporabe in varnost.{% endblock %}
+{% block account_content %}
+  <div class="auth-page account-forms account-grid">
+    <section class="admin-panel" aria-labelledby="night-title">
       <h2 id="night-title">Nočna tema</h2>
       <p class="auth-description">Samodejni preklop uporablja lokalno uro naprave. Privzeto se tema stemni ob 23:00 in posvetli ob 05:00.</p>
       {% set theme = night_theme %}
@@ -28,7 +27,7 @@
         <button class="auth-primary" type="submit">Shrani nočno temo</button>
       </form>
     </section>
-    <section class="auth-card" aria-labelledby="usage-title">
+    <section class="admin-panel" aria-labelledby="usage-title">
       <h2 id="usage-title">Omejitev uporabe strani</h2>
       {% if current_user.is_admin %}<p class="auth-help">Skrbnik zaklepa ne more izklopiti. Začetek lahko premakne med 23:00 in 01:00, konec med 04:00 in 06:00.</p>{% endif %}
       <p class="auth-description">V izbranem času zakleni vsebine razen bloga. Nastavitve računa ostanejo dostopne. Urnik uporablja lokalno uro naprave. Privzeti urnik: 00:00–05:00.</p>
@@ -53,7 +52,7 @@
         <button class="auth-secondary" type="submit">Uporabi privzeti zaklep (00:00–05:00)</button>
       </form>
     </section>
-    <section class="auth-card" aria-labelledby="email-title">
+    <section class="admin-panel" aria-labelledby="email-title">
       <h2 id="email-title">Spremeni e-naslov</h2>
       <p class="auth-description">Glavni e-naslov: <strong>{{ current_user.emails|default([])|first|default('Ni nastavljen') }}</strong>. Novi naslov začne veljati po potrditvi povezave, poslane na novi naslov. Dodatni naslovi ostanejo shranjeni.</p>
       <form method="post" action="/account/email" class="auth-form">
@@ -63,7 +62,7 @@
         <button class="auth-primary" type="submit">Pošlji potrditveno povezavo</button>
       </form>
     </section>
-    <section class="auth-card" aria-labelledby="password-title">
+    <section class="admin-panel" aria-labelledby="password-title">
       <h2 id="password-title">Spremeni geslo</h2>
       <p class="auth-description">Po spremembi gesla se vse naprave odjavijo. Ponovno se prijavi z novim geslom.</p>
       <form method="post" action="/password/change" class="auth-form" data-submit-feedback>
@@ -76,6 +75,7 @@
       </form>
     </section>
   </div>
-</main>
+{% endblock %}
+{% block account_scripts %}
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='script/auth_forms.js') }}" defer></script>
 {% endblock %}

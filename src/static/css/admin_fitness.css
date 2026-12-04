@@ -108,3 +108,27 @@ html[data-admin-night-theme] .health-page { --admin-soft: var(--night-raised); }
 .fitness-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: .5rem; }
 .fitness-video small { display: block; margin-top: .4rem; font-size: .75rem; color: var(--admin-muted); }
 .fitness-video-load { max-width: 100%; white-space: normal; }
+
+.fitness-profile-actions { grid-column: 1 / -1; }
+
+/* Keep related profile fields together in a compact, responsive form. */
+.fitness-profile-form { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+.fitness-profile-form .fitness-settings-group { min-width: 0; margin: 0; padding: .8rem 1rem; border: 1px solid var(--admin-border); border-radius: .7rem; }
+.fitness-settings-group > legend { float: none; width: auto; margin: 0; padding: 0 .35rem; font-size: 1rem; font-weight: 700; }
+.fitness-personal-grid { display: grid; grid-template-columns: minmax(90px, .7fr) minmax(110px, 1fr) minmax(0, 2fr); align-items: start; gap: .8rem; }
+.fitness-settings-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.25rem; }
+.fitness-goal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.fitness-profile-form :is(.fitness-goal-fields, .fitness-birth-fields) { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fitness-profile-form :is(.fitness-goal-fields, .fitness-birth-fields) > legend { float: none; width: auto; margin: 0 0 .4rem; font-size: .82rem; font-weight: 650; }
+.fitness-profile-form .form-label { margin-bottom: .3rem; font-size: .8rem; }
+.fitness-profile-form :is(.form-control, .form-select) { min-width: 0; margin: 0; min-height: 40px; padding: .4rem .6rem; font-size: .88rem; }
+.fitness-profile-form .form-text { margin: .45rem 0 0; font-size: .74rem; line-height: 1.5; }
+.fitness-profile-form .fitness-form-grid { gap: .5rem; }
+.fitness-settings-reference { margin-top: .75rem; border-top: 1px solid var(--admin-border); padding-top: .65rem; }
+.fitness-settings-reference summary { cursor: pointer; color: var(--admin-accent); font-size: .82rem; font-weight: 650; }
+.fitness-settings-reference .fitness-reference { margin-top: .7rem; }
+.fitness-weekly-settings { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--admin-border); }
+.fitness-weekly-settings h3 { margin-bottom: .6rem; font-size: .9rem; }
+.fitness-settings-group #fitness-enforce { max-width: 440px; }
+@media (max-width: 700px) { .fitness-settings-columns { grid-template-columns: minmax(0, 1fr); } .fitness-personal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fitness-birth-fields { grid-column: 1 / -1; } }
+@media (max-width: 360px) { .fitness-profile-form .fitness-settings-group { padding: .65rem; } .fitness-birth-fields .fitness-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

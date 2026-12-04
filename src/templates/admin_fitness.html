@@ -52,24 +52,64 @@
   <div class="admin-panel"><div class="admin-section-heading"><div><h2>Opravljene aktivnosti</h2><p>Zabeleži vrsto aktivnosti, čas, razdaljo ali opombo.</p></div><button class="btn btn-primary" type="button" data-new="activities">Dodaj aktivnost</button></div><div id="fitness-activities" class="table-responsive" tabindex="0" role="region" aria-label="Dnevnik opravljenih aktivnosti"></div></div>
 </section>
 <section id="panel-templates" role="tabpanel" tabindex="0" aria-labelledby="tab-templates" hidden>
-  <section id="fitness-settings" class="admin-panel"><h2 class="mb-3">Osebni profil, cilji in dostop</h2><form method="post" autocomplete="off" id="fitness-profile" class="fitness-profile-form">
-    <div><label class="form-label" for="fitness-height">Telesna višina (cm)</label><input id="fitness-height" name="height_cm" inputmode="decimal" class="form-control" type="number" min="50" max="260" step="0.1"><p class="form-text">Brez višine ITM in pas/višina ostaneta prazna. Sprememba višine preračuna celoten graf.</p></div>
-    <div><label class="form-label" for="fitness-sex">Spol (neobvezno)</label><select id="fitness-sex" name="sex" class="form-select"><option value="">Ni podatka</option><option value="female">Ženski</option><option value="male">Moški</option><option value="unspecified">Ne želim navesti</option></select></div>
-    <div><label class="form-label" for="fitness-birth-month">Mesec in leto rojstva</label><input id="fitness-birth-month" name="birth_month" type="month" min="1900-01" class="form-control"><p class="form-text">Dneva rojstva ne shranjujemo. Starost se preračunava glede na mesec.</p></div>
-    <div class="fitness-reference" id="fitness-reference" aria-live="polite"></div>
-    {% for key, label, maximum in [('min_weight_kg', 'Najnižja želena teža (kg)', 600), ('max_weight_kg', 'Najvišja želena teža (kg)', 600), ('min_waist_cm', 'Najnižji želeni obseg pasu (cm)', 400), ('max_waist_cm', 'Najvišji želeni obseg pasu (cm)', 400)] %}
-    <div><label class="form-label" for="fitness-{{ key }}">{{ label }}</label><input id="fitness-{{ key }}" name="{{ key }}" type="number" min="1" max="{{ maximum }}" step="0.1" class="form-control"></div>
-    {% endfor %}
-    <div><label class="form-label" for="fitness-enforce">Ali neopravljena aktivnost zaklene ostale vsebine?</label><select id="fitness-enforce" name="enforce_activity" class="form-select" {% if activity_required %}disabled{% endif %}><option value="false">Ne, samo spremljanje</option><option value="true" {% if activity_required %}selected{% endif %}>Da, zahtevaj spodnja minimuma</option></select>{% if activity_required %}<p class="form-text">Za skrbnika je ta omejitev obvezna.</p>{% endif %}<p class="form-text">Pri vključeni omejitvi dostop zaklene tudi tehtanje, starejše od dveh mesecev. Zdravje in nastavitve ostanejo dostopni.</p></div>
-    {% for group, label in [('endurance', 'Tek ali kolesarjenje'), ('strength', 'Uteži ali kardio')] %}
-    <fieldset><legend class="form-label">{{ label }} · minimum za dostop</legend><label for="fitness-{{ group }}-count">Najmanj izvedb</label><input id="fitness-{{ group }}-count" name="{{ group }}_count" type="number" min="1" max="100" step="1" class="form-control" required><label for="fitness-{{ group }}-days">V zadnjih dneh</label><input id="fitness-{{ group }}-days" name="{{ group }}_days" type="number" min="1" max="30" step="1" class="form-control" required></fieldset>
-    {% endfor %}
-    <div><label class="form-label" for="fitness-target-weight">Ciljna telesna teža (kg)</label><input id="fitness-target-weight" name="target_weight_kg" inputmode="decimal" class="form-control" type="number" min="1" max="600" step="0.1"><p class="form-text">Neobvezno. Prikažemo razliko do cilja in ciljno črto na grafu teže.</p></div>
-    <div><label class="form-label" for="fitness-target-waist">Ciljni obseg pasu (cm)</label><input id="fitness-target-waist" name="target_waist_cm" inputmode="decimal" class="form-control" type="number" min="1" max="400" step="0.1"><p class="form-text">Neobvezno. Prazno polje odstrani cilj.</p></div>
-    <div><label class="form-label" for="fitness-aerobic-goal">Tek ali kolesarjenje (min/7 dni)</label><input id="fitness-aerobic-goal" name="aerobic_goal" class="form-control" type="number" min="1" max="3000" step="1" required><p class="form-text">Dejanske minute teka in kolesarjenja v zadnjih 7 dneh skupaj.</p></div>
-    <div><label class="form-label" for="fitness-strength-goal">Moč ali kardio (vadb/7 dni)</label><input id="fitness-strength-goal" name="strength_goal" class="form-control" type="number" min="1" max="100" step="1" required><p class="form-text">Vsaka zabeležena vadba šteje enkrat, tudi več vadb isti dan.</p></div>
-    <button type="submit" class="btn btn-primary">Shrani nastavitve</button><p class="admin-notice" data-form-error role="alert" hidden></p>
-  </form></section>
+  <section id="fitness-settings" class="admin-panel">
+    <h2 class="mb-3">Osebni profil, cilji in dostop</h2>
+    <form method="post" autocomplete="off" id="fitness-profile" class="fitness-profile-form">
+      <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
+      <fieldset class="fitness-settings-group">
+        <legend>Osebni podatki</legend>
+        <div class="fitness-personal-grid">
+          <div><label class="form-label" for="fitness-height">Višina (cm)</label><input id="fitness-height" name="height_cm" inputmode="decimal" class="form-control" type="number" min="50" max="260" step="0.1"></div>
+          <div><label class="form-label" for="fitness-sex">Spol (neobvezno)</label><select id="fitness-sex" name="sex" class="form-select"><option value="">Ni podatka</option><option value="female">Ženski</option><option value="male">Moški</option><option value="unspecified">Ne želim navesti</option></select></div>
+    <fieldset class="fitness-birth-fields"><legend class="form-label">Mesec in leto rojstva (neobvezno)</legend>
+      {% set birth_year = fitness.today[:4]|int %}
+      <div class="fitness-form-grid">
+        <div><label class="form-label" for="fitness-birth-month-select">Mesec</label><select id="fitness-birth-month-select" class="form-select"><option value="">Ni podatka</option>{% for month in ['Januar', 'Februar', 'Marec', 'April', 'Maj', 'Junij', 'Julij', 'Avgust', 'September', 'Oktober', 'November', 'December'] %}<option value="{{ '%02d'|format(loop.index) }}">{{ month }}</option>{% endfor %}</select></div>
+        <div><label class="form-label" for="fitness-birth-year">Leto</label><select id="fitness-birth-year" class="form-select"><option value="">Ni podatka</option>{% if fitness.profile.birth_month and (fitness.profile.birth_month[:4]|int > birth_year - 10 or fitness.profile.birth_month[:4]|int < birth_year - 100) %}<option value="{{ fitness.profile.birth_month[:4] }}" disabled>{{ fitness.profile.birth_month[:4] }} (shranjeno)</option>{% endif %}{% for year in range(birth_year - 10, birth_year - 101, -1) %}<option value="{{ year }}">{{ year }}</option>{% endfor %}</select></div>
+      </div>
+      <input id="fitness-birth-month" name="birth_month" type="hidden">
+      <p class="form-text">Izbirno. Za odstranitev podatka počisti obe izbiri.</p>
+    </fieldset>
+
+        </div>
+        <p class="form-text">Višina omogoči izračun ITM in pas/višina. Shranimo samo mesec in leto rojstva; starost se preračunava samodejno.</p>
+      </fieldset>
+      <fieldset class="fitness-settings-group">
+        <legend>Teža in obseg pasu</legend>
+        <div class="fitness-settings-columns">
+          {% for title, maximum, fields in [
+            ('Telesna teža · kg', 600, [('min_weight_kg', 'fitness-min_weight_kg', 'Minimum'), ('target_weight_kg', 'fitness-target-weight', 'Cilj'), ('max_weight_kg', 'fitness-max_weight_kg', 'Maksimum')]),
+            ('Obseg pasu · cm', 400, [('min_waist_cm', 'fitness-min_waist_cm', 'Minimum'), ('target_waist_cm', 'fitness-target-waist', 'Cilj'), ('max_waist_cm', 'fitness-max_waist_cm', 'Maksimum')])
+          ] %}
+          <fieldset class="fitness-goal-fields"><legend>{{ title }}</legend><div class="fitness-goal-grid">
+            {% for name, id, label in fields %}<div><label class="form-label" for="{{ id }}">{{ label }}</label><input id="{{ id }}" name="{{ name }}" inputmode="decimal" class="form-control" type="number" min="1" max="{{ maximum }}" step="0.1"></div>{% endfor %}
+          </div></fieldset>
+          {% endfor %}
+        </div>
+        <p class="form-text">Vsi cilji so neobvezni. Minimum, cilj in maksimum označimo na grafih; prazno polje odstrani oznako.</p>
+        <details id="fitness-reference-details" class="fitness-settings-reference"><summary>Referenčni razponi ITM in pasu · pomoč pri izbiri ciljev</summary><div class="fitness-reference" id="fitness-reference" aria-live="polite"></div></details>
+      </fieldset>
+      <fieldset class="fitness-settings-group">
+        <legend>Aktivnost in omejitve dostopa</legend>
+        <label class="form-label" for="fitness-enforce">Zaklep ob neopravljeni aktivnosti</label><select id="fitness-enforce" name="enforce_activity" class="form-select" {% if activity_required %}disabled{% endif %}><option value="false">Ne, samo spremljanje</option><option value="true" {% if activity_required %}selected{% endif %}>Da, zahtevaj spodnja minimuma</option></select>
+        <p class="form-text">{% if activity_required %}Za skrbnika je omejitev obvezna. {% endif %}Pri vključeni omejitvi dostop zaklene tudi tehtanje, starejše od dveh mesecev. Zdravje in nastavitve ostanejo dostopni.</p>
+        <div class="fitness-settings-columns">
+          {% for group, label in [('endurance', 'Tek ali kolesarjenje'), ('strength', 'Uteži ali kardio')] %}
+          <fieldset class="fitness-goal-fields"><legend>{{ label }} · minimum za dostop</legend><div class="fitness-form-grid">
+            <div><label class="form-label" for="fitness-{{ group }}-count">Najmanj izvedb</label><input id="fitness-{{ group }}-count" name="{{ group }}_count" type="number" min="1" max="100" step="1" class="form-control" required></div>
+            <div><label class="form-label" for="fitness-{{ group }}-days">V zadnjih dneh</label><input id="fitness-{{ group }}-days" name="{{ group }}_days" type="number" min="1" max="30" step="1" class="form-control" required></div>
+          </div></fieldset>
+          {% endfor %}
+        </div>
+        <div class="fitness-weekly-settings"><h3>Tedenska cilja za spremljanje napredka</h3><div class="fitness-settings-columns">
+          <div><label class="form-label" for="fitness-aerobic-goal">Tek ali kolesarjenje (min/7 dni)</label><input id="fitness-aerobic-goal" name="aerobic_goal" class="form-control" type="number" min="1" max="3000" step="1" required></div>
+          <div><label class="form-label" for="fitness-strength-goal">Moč ali kardio (vadb/7 dni)</label><input id="fitness-strength-goal" name="strength_goal" class="form-control" type="number" min="1" max="100" step="1" required></div>
+        </div><p class="form-text">Dostop določata zgornja minimuma. Tedenska cilja služita prikazu napredka.</p></div>
+      </fieldset>
+      <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
+      <p class="admin-notice" data-form-error role="alert" hidden></p>
+    </form>
+  </section>
 </section>
 {% macro field(id, name, label, type='text', extra='') %}<div><label class="form-label" for="{{ id }}">{{ label }}</label><input id="{{ id }}" name="{{ name }}" class="form-control" type="{{ type }}" {{ extra|safe }}></div>{% endmacro %}
 {% macro date_fields(prefix) %}<div class="fitness-form-grid">{{ field(prefix ~ '-date', 'date', 'Datum', 'date') }}{{ field(prefix ~ '-time', 'time', 'Ura', 'time') }}</div><p class="form-text">Danes: trenutna ura. Datum v preteklosti: privzeto 12:00. Uro lahko spremeniš; časovni pas Ljubljana.</p>{% endmacro %}

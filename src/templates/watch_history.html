@@ -1,18 +1,13 @@
-{% extends "base.html" %}
+{% extends "account_base.html" %}
 {% set pagetitle = "Zgodovina" %}
-{% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">
-{% endblock %}
-{% block content %}
-<main class="auth-page account-page">
-  <header class="account-heading"><h1>Zgodovina</h1><p>Ogledani filmi in trenutni delež ogleda, razvrščeni po naslovu.</p><a href="/account/settings">Uporabniške nastavitve →</a></header>
-  <section class="auth-card" aria-label="Ogledani filmi">
+{% block account_title %}Zgodovina{% endblock %}
+{% block account_description %}Ogledani filmi in trenutni delež ogleda, razvrščeni po naslovu.{% endblock %}
+{% block account_content %}
+  <section class="admin-panel" aria-label="Ogledani filmi">
     <ul class="watch-history">
       {% for movie in movies %}
       <li><a href="{{ '/movies/play' ~ movie.folder }}">{{ movie.title }}</a><span class="badge text-bg-secondary">{{ movie.category }}</span><span class="watch-progress"><progress max="100" value="{{ movie.watch_ratio }}" aria-label="Delež ogleda: {{ movie.title }}">{{ movie.watch_ratio }} %</progress><span>{{ movie.watch_ratio }} %</span></span></li>
       {% else %}<li>Ni še ogledanih filmov.</li>{% endfor %}
     </ul>
   </section>
-</main>
 {% endblock %}

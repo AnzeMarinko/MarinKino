@@ -377,7 +377,12 @@
     function render() {
         renderAccess(); renderSummary(); renderRecency(); renderReference(); renderMeasurements(); renderCharts(); renderSuggestions(); renderDistanceSummary();
         el("fitness-activities").innerHTML = [...state.activities].reverse().map(row => card(row, "activities")).join("") || '<p class="admin-empty">Izvedenih aktivnosti še ni. Dodaj prvo aktivnost.</p>';
-        if (!profileDirty) Object.entries(state.profile).forEach(([name, value]) => { const input = el("fitness-profile").elements.namedItem(name); if (input) input.value = value == null ? "" : String(value); });
+        if (!profileDirty) {
+            Object.entries(state.profile).forEach(([name, value]) => { const input = el("fitness-profile").elements.namedItem(name); if (input) input.value = value == null ? "" : String(value); });
+            const birth = state.profile.birth_month || "";
+            el("fitness-birth-year").value = birth.slice(0, 4);
+            el("fitness-birth-month-select").value = birth.slice(5, 7);
+        }
     }
     function selectTab(key, focus = false) {
         document.querySelectorAll("[data-tab]").forEach(button => {
@@ -435,16 +440,16 @@
     async function save(form, path, method, payload, dialog) {
         if (form.dataset.saving) return;
         form.dataset.saving = "true"; formError(form);
-        const button = form.querySelector('[type="submit"]'); button.disabled = true;
-        const label = button.textContent;
-        button.textContent = "Shranjujem …";
+        const buttons = [...form.querySelectorAll('[type="submit"]')];
+        const labels = buttons.map(button => button.textContent);
+        buttons.forEach(button => { button.disabled = true; button.textContent = "Shranjujem …"; });
         form.setAttribute("aria-busy", "true");
         try {
             await api(path, method, payload);
             if (dialog) dialog.close(); else profileDirty = false;
             await refresh("Podatki shranjeni.");
         } catch (error) { formError(form, error.message || "Povezava ni uspela. Vnos je ohranjen; poskusi znova."); }
-        finally { button.disabled = false; button.textContent = label; form.removeAttribute("aria-busy"); delete form.dataset.saving; }
+        finally { buttons.forEach((button, index) => { button.disabled = false; button.textContent = labels[index]; }); form.removeAttribute("aria-busy"); delete form.dataset.saving; }
     }
     el("fitness-measurement-form").addEventListener("submit", event => {
         event.preventDefault(); const form = event.currentTarget, payload = serialize(form); payload.timestamp = actualTimestamp(form);
@@ -458,6 +463,16 @@
         // The visible clock/minutes fields replace any previously stored seconds.
         delete payload.duration_seconds;
         save(form, `/activities${context.id ? `/${context.id}` : ""}`, context.id ? "PUT" : "POST", payload, el("fitness-session-dialog"));
+    });
+    ["fitness-birth-year", "fitness-birth-month-select"].forEach(id => {
+        el(id).addEventListener("change", () => {
+            const year = el("fitness-birth-year"), month = el("fitness-birth-month-select");
+            year.required = Boolean(month.value);
+            month.required = Boolean(year.value);
+            el("fitness-birth-month").value = year.value && month.value ? `${year.value}-${month.value}` : "";
+            profileDirty = true;
+            renderReference(true);
+        });
     });
     el("fitness-profile").addEventListener("input", event => {
         profileDirty = true;

@@ -1,8 +1,19 @@
-.account-page { min-height: 65vh; }
-.account-heading, .account-grid, .account-page > .auth-card { max-width: 1200px; margin: 0 auto 2rem; }
-.account-heading h1 { text-align: left; }
-.account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; align-items: start; }
-.account-page select { width: 100%; padding: .8rem; border: 1px solid #cbd8d5; border-radius: .7rem; background: #fbfdfc; color: #263849; }
+/* Shared account pages use the same shell and panels as Health. */
+.account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; align-items: start; }
+.account-grid > .admin-panel { min-width: 0; margin: 0; }
+.account-forms.auth-page { padding: 0; background: transparent; color: inherit; }
+.account-forms .admin-panel h2 { margin: 0 0 .6rem; }
+.account-forms .auth-description { color: var(--admin-muted); font-size: .85rem; line-height: 1.6; margin-bottom: 1rem; overflow-wrap: anywhere; }
+.account-forms .auth-field { margin-bottom: .8rem; }
+.account-forms .auth-field label, .account-forms form > label { font-size: .8rem; font-weight: 650; margin-bottom: .35rem; }
+.account-forms .auth-field input, .account-forms select { width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: .5rem .65rem; border: 1px solid var(--admin-border); border-radius: .6rem; background: #fbfdfc; color: var(--admin-ink); font-size: .9rem; }
+.account-forms select { margin-bottom: .8rem; }
+.account-forms.auth-page :is(.auth-primary, .auth-secondary) { width: auto; max-width: 100%; min-height: 42px; padding: .6rem .9rem; border-radius: .6rem; font-size: .85rem; }
+.account-forms.auth-page .auth-primary { background: var(--admin-accent); border-color: var(--admin-accent); }
+.account-forms.auth-page .auth-reveal { position: absolute; right: .3rem; top: .3rem; height: calc(100% - .6rem); min-height: 0; }
+.account-forms .auth-help { margin: .4rem 0 .8rem; color: var(--admin-muted); font-size: .76rem; }
+.account-forms .auth-form + .auth-form { margin-top: .65rem; }
+@media (max-width: 760px) { .account-grid { grid-template-columns: minmax(0, 1fr); } }
 .watch-history { list-style: none; padding: 0; margin: 0; }
 .watch-history li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem 0; border-bottom: 1px solid var(--bs-border-color, #dce7e3); }
 .watch-history li:last-child { border-bottom: 0; }

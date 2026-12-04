@@ -129,6 +129,9 @@ def test_home_links_and_statistics_render_without_javascript(sections):
         assert f'href="{path}"' in html
     assert "42 filmov" in html
     assert "360 skladb" in html
+    assert 'class="home-balance"' in html
+    assert 'href="/account/settings#usage-title"' in html
+    assert "Razgibaj svoj dan" in html
     with sections.app.test_request_context("/"):
         html = render_template("index.html")
     assert "0 filmov" in html
