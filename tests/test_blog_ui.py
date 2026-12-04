@@ -10,6 +10,85 @@ ui = blog_fixture
 browser = browser_fixture
 
 
+@pytest.mark.parametrize("path", ["/blog", "/blog/javno"])
+def test_browser_signup_docks_peeks_and_returns_inline(
+    public_blog, browser, path
+):
+    public_blog.posts["javno"]["content"] += (
+        "<p>Daljši zapis za mirno branje in razmislek.</p>" * 40
+    )
+    page = browser.page
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.goto(browser.base + path)
+        banner = page.locator("#blog-subscribe-banner")
+        expect(banner).to_have_class("blog-subscribe-banner is-floating")
+        rect = banner.bounding_box()
+        assert 0 < rect["y"] < 844
+        assert rect["y"] + rect["height"] == pytest.approx(844, abs=1)
+        page.evaluate("window.scrollTo(0, 150)")
+        expect(banner).to_have_class(
+            "blog-subscribe-banner is-floating is-peeking"
+        )
+        page.wait_for_function("""() => {
+            const rect = document.querySelector('#blog-subscribe-banner')
+                .getBoundingClientRect();
+            const visible = innerHeight - rect.top;
+            return visible >= 10 && visible <= 20;
+        }""")
+        assert banner.locator("a").evaluate("element => element.inert")
+        handle = page.get_by_role("button", name="Prikaži možnost naročanja")
+        if width == 1440:
+            handle.focus()
+            page.keyboard.press("Enter")
+        else:
+            handle.click()
+        expect(banner).to_have_class("blog-subscribe-banner is-floating")
+        assert not banner.locator("a").evaluate("element => element.inert")
+        page.evaluate("""async () => {
+            for (let step = 0; step < 3; step++) {
+                window.scrollBy({top: 4, behavior: 'instant'});
+                await new Promise(requestAnimationFrame);
+            }
+        }""")
+        expect(banner).to_have_class(
+            "blog-subscribe-banner is-floating is-peeking"
+        )
+        page.locator("[data-subscribe-slot]").evaluate(
+            "element => element.scrollIntoView({block: 'center'})"
+        )
+        expect(banner).to_have_class("blog-subscribe-banner")
+        expect(banner.locator("a")).to_be_in_viewport()
+        assert not banner.locator("a").evaluate("element => element.inert")
+        page.evaluate("window.scrollTo(0, 0)")
+        expect(banner).to_have_class("blog-subscribe-banner")
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= innerWidth + 1"
+        )
+
+
+def test_browser_signup_respects_dark_palette_and_reduced_motion(
+    public_blog, browser
+):
+    page = browser.page
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(browser.base + "/blog")
+    page.add_style_tag(
+        url=browser.base + "/static/css/admin_night_theme.css"
+    )
+    page.evaluate(
+        "document.documentElement.setAttribute('data-admin-night-theme', '')"
+    )
+    banner = page.locator("#blog-subscribe-banner")
+    assert banner.evaluate(
+        "element => getComputedStyle(element).backgroundColor"
+    ) == "rgb(33, 30, 26)"
+    assert banner.evaluate(
+        "element => getComputedStyle(element).transitionDuration"
+    ) == "0s"
+    page.screenshot(path="/private/tmp/blog-signup-dark-mobile.png")
+
+
 @pytest.fixture
 def public_blog(ui):
     ui.posts["javno"]["content"] = (
@@ -167,6 +246,10 @@ def test_browser_blog_without_javascript(public_blog, browser):
         page.goto(browser.base + "/blog")
         expect(page.locator("[data-blog-post]:visible")).to_have_count(4)
         assert page.locator(".blog-search").is_visible()
+        expect(page.locator(".blog-subscribe-banner")).to_have_class(
+            "blog-subscribe-banner"
+        )
+        expect(page.locator(".blog-subscribe-peek")).to_be_hidden()
         page.get_by_role(
             "link", name="Preberi: Javna objava", exact=True
         ).click()

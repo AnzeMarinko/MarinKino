@@ -1,5 +1,9 @@
-<section class="blog-subscribe-banner" aria-labelledby="subscribe-heading">
+<div class="blog-subscribe-slot" data-subscribe-slot>
+<section id="blog-subscribe-banner" class="blog-subscribe-banner" aria-labelledby="subscribe-heading">
+ <button class="blog-subscribe-peek" type="button" aria-label="Prikaži možnost naročanja" aria-controls="blog-subscribe-banner" aria-expanded="false" hidden></button>
  <span class="blog-subscribe-icon" aria-hidden="true"><i class="bi bi-envelope-paper-heart"></i></span>
  <div><p class="blog-kicker">Nova objava v tvoj e-poštni predal</p><h2 id="subscribe-heading">Ostani blizu.</h2><p>Naroči se na obvestilo, ko na blogu nastane kaj novega.</p></div>
  <a class="blog-button" href="{{ subscription_url }}" data-subscription-url="{{ subscription_url_encoded }}" target="_blank" rel="noopener noreferrer">{{ blog_copy.subscribe }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
 </section>
+</div>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer src="{{ url_for('static', filename='js/blog_subscribe_banner.js') }}"></script>
