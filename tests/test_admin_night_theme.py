@@ -77,19 +77,16 @@ def themed(ui):
 
 
 def test_theme_assets_are_for_all_signed_in_users(themed):
-    for path in ("/health", "/admin/blog/new", "/blog/one"):
+    for path in ("/health", "/admin/blog/new"):
         response = themed.client.get(path)
         assert response.status_code == 200
         assert "admin_night_theme.js" in response.text
         assert "admin_night_theme.css" in response.text
-    themed.app.config["ADMIN"] = False
-    response = themed.client.get("/blog/one")
-    assert "admin_night_theme.js" in response.text
-    assert "admin_night_theme.css" in response.text
-    themed.app.config["AUTHENTICATED"] = False
-    response = themed.client.get("/blog/one")
-    assert "admin_night_theme.js" not in response.text
-    assert "admin_night_theme.css" not in response.text
+    for admin, authenticated in [(True, True), (False, True), (False, False)]:
+        themed.app.config.update(ADMIN=admin, AUTHENTICATED=authenticated)
+        response = themed.client.get("/blog/one")
+        assert "admin_night_theme.js" not in response.text
+        assert "admin_night_theme.css" not in response.text
 
 
 @pytest.mark.parametrize(
@@ -135,7 +132,6 @@ def test_browser_device_theme_boundaries(themed, browser, hour, minute, dark):
     "path,surface",
     [
         ("/admin/blog/new", ".card"),
-        ("/blog/one", ".blog-article"),
         ("/admin/logs", ".admin-panel"),
     ],
 )
@@ -162,10 +158,6 @@ def test_browser_blog_editor_and_admin_surfaces(
         )
         page.locator("#title").fill("Večerni osnutek")
         expect(page.locator("#title")).to_have_value("Večerni osnutek")
-    if path == "/blog/one":
-        expect(page.locator("blockquote")).to_have_css(
-            "background-color", "rgb(33, 30, 26)"
-        )
 
 
 def test_browser_theme_switches_without_requests_and_recovers_after_sleep(

@@ -34,10 +34,13 @@ def test_browser_signup_docks_peeks_and_returns_inline(
             const rect = document.querySelector('#blog-subscribe-banner')
                 .getBoundingClientRect();
             const visible = innerHeight - rect.top;
-            return visible >= 10 && visible <= 20;
+            return visible >= 43 && visible <= 45;
         }""")
         assert banner.locator("a").evaluate("element => element.inert")
-        handle = page.get_by_role("button", name="Prikaži možnost naročanja")
+        expect(banner.locator(".blog-kicker")).to_be_hidden()
+        handle = page.get_by_role("button", name="Naroči se.", exact=True)
+        expect(handle.locator(".bi-envelope-paper-heart")).to_be_visible()
+        expect(handle.locator("span span")).to_have_text("Naroči se.")
         if width == 1440:
             handle.focus()
             page.keyboard.press("Enter")
@@ -67,26 +70,40 @@ def test_browser_signup_docks_peeks_and_returns_inline(
         )
 
 
-def test_browser_signup_respects_dark_palette_and_reduced_motion(
+def test_browser_blog_stays_light_at_night_and_respects_reduced_motion(
     public_blog, browser
 ):
     page = browser.page
+    serializer = public_blog.app.session_interface.get_signing_serializer(
+        public_blog.app
+    )
+    page.context.add_cookies([{
+        "name": "session",
+        "value": serializer.dumps({"_user_id": "member", "_fresh": True}),
+        "url": browser.base,
+    }])
+    page.clock.set_fixed_time("2026-10-14T23:30:00")
     page.emulate_media(reduced_motion="reduce")
+    page.goto(browser.base + "/movies")
+    expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
     page.goto(browser.base + "/blog")
-    page.add_style_tag(
-        url=browser.base + "/static/css/admin_night_theme.css"
-    )
-    page.evaluate(
-        "document.documentElement.setAttribute('data-admin-night-theme', '')"
-    )
+    assert page.locator("script[src*='admin_night_theme']").count() == 0
+    assert page.locator("link[href*='admin_night_theme']").count() == 0
+    expect(page.locator("html[data-admin-night-theme]")).to_have_count(0)
     banner = page.locator("#blog-subscribe-banner")
     assert banner.evaluate(
         "element => getComputedStyle(element).backgroundColor"
-    ) == "rgb(33, 30, 26)"
+    ) == "rgb(237, 243, 232)"
     assert banner.evaluate(
         "element => getComputedStyle(element).transitionDuration"
     ) == "0s"
-    page.screenshot(path="/private/tmp/blog-signup-dark-mobile.png")
+    page.evaluate("window.scrollTo({top: 150, behavior: 'instant'})")
+    expect(banner).to_have_class(
+        "blog-subscribe-banner is-floating is-peeking"
+    )
+    page.screenshot(path="/private/tmp/blog-signup-compact-mobile.png")
+    page.goto(browser.base + "/movies")
+    expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
 
 
 @pytest.fixture

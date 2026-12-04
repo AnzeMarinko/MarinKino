@@ -249,6 +249,28 @@ def test_private_page_has_no_translation_control(blog):
     assert "translation-notice" not in html
 
 
+@pytest.mark.parametrize("username", ["admin", "member"])
+def test_signed_in_blog_pages_exclude_night_theme_assets(blog, username):
+    client = blog.app.test_client()
+    with client.session_transaction() as session:
+        session["_user_id"] = username
+        session["_fresh"] = True
+    for path in (
+        "/blog",
+        "/blog/javno",
+        "/blog/pogoji-uporabe",
+        "/blog/politika-zasebnosti",
+        "/blog/subscribe?lang=sl",
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "admin_night_theme.js" not in response.text
+        assert "admin_night_theme.css" not in response.text
+    other_page = client.get("/movies")
+    assert "admin_night_theme.js" in other_page.text
+    assert "admin_night_theme.css" in other_page.text
+
+
 def test_blog_mail_has_no_translation_control(blog):
     with blog.app.test_request_context("/blog/javno"):
         html = render_template(

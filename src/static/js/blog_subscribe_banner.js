@@ -1,4 +1,4 @@
-/* One signup panel: prominent on arrival, a small edge while reading, then inline. */
+/* One signup panel: prominent on arrival, a compact tab while reading, then inline. */
 (() => {
     const slot = document.querySelector('[data-subscribe-slot]');
     const banner = slot?.querySelector('.blog-subscribe-banner');
@@ -26,7 +26,7 @@
         handle.hidden = !floating;
         handle.setAttribute('aria-expanded', String(!collapsed));
         handle.setAttribute('aria-label', collapsed
-            ? 'Prikaži možnost naročanja' : 'Skrij možnost naročanja');
+            ? 'Naroči se.' : 'Skrij možnost naročanja');
         content.forEach(element => { element.inert = collapsed; });
     }
 

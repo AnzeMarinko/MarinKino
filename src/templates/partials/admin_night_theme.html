@@ -1,4 +1,4 @@
-{% if not is_for_mail and current_user is defined and current_user.is_authenticated %}
+{% if not is_for_mail and current_user is defined and current_user.is_authenticated and request.blueprint != 'blog' and (blog_view|default('')) != 'blog' %}
 {% set theme = night_theme|default({'enabled': true, 'start': '23:00', 'end': '05:00'}) %}
 <script data-night-enabled="{{ 'true' if theme.enabled else 'false' }}" data-night-start="{{ theme.start }}" data-night-end="{{ theme.end }}" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/admin_night_theme.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_night_theme.css') }}">
