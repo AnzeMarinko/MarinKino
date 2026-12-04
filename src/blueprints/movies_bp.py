@@ -1626,3 +1626,34 @@ def delete_warning():
     except Exception as e:
         log.error(f"Napaka pri brisanju opozorila: {e}")
         return {"status": "error", "message": "Napaka pri obdelavi"}, 500
+
+
+@movies_bp.get("/account/history")
+@login_required
+def watch_history():
+    user_data = get_user_progress_data(current_user.id)
+    watched = []
+    for movie in all_films.values():
+        keys = [
+            _progress_key(
+                os.path.join(movie["folder"].lstrip("/"), source["id"])
+            )
+            for source in movie_sources(movie)
+        ]
+        if not any(
+            user_data.get(key, {}).get("last_play_time", 0) > 0
+            or user_data.get(key, {}).get("total_play_time", 0) > 0
+            for key in keys
+        ):
+            continue
+        film = add_watch_info(movie, user_data)
+        watched.append(
+            {
+                "title": film["title"],
+                "folder": film["folder"],
+                "watch_ratio": min(100, max(0, film["watch_ratio"])),
+                "category": re.sub(r"^\d+[-_]?", "", film["group_folder"]),
+            }
+        )
+    watched.sort(key=lambda film: film["title"].casefold())
+    return render_template("watch_history.html", movies=watched)

@@ -79,7 +79,7 @@ def film(ui):
     return ui
 
 
-def test_movie_warning_markup_is_only_for_admin(film):
+def test_movie_warning_markup_is_available_to_all_users(film):
     response = film.client.get("/movies/play/test/clock")
     assert response.status_code == 200
     assert 'id="admin-movie-duration-warning"' in response.text
@@ -87,8 +87,8 @@ def test_movie_warning_markup_is_only_for_admin(film):
     film.app.config["ADMIN"] = False
     response = film.client.get("/movies/play/test/clock")
     assert response.status_code == 200
-    assert "admin_movie_clock.js" not in response.text
-    assert "admin-movie-duration-warning" not in response.text
+    assert "admin_movie_clock.js" in response.text
+    assert "admin-movie-duration-warning" in response.text
 
 
 @pytest.mark.parametrize("mode", ["mp4", "hls"])
@@ -111,8 +111,7 @@ def test_browser_movie_end_warning_boundary(
     if late:
         expect(warning).to_be_visible()
         expect(warning).to_contain_text("presega 23:45")
-        expect(warning).to_contain_text("Stran se ob polnoči zapre")
-        expect(warning).to_contain_text("preusmeri na Zdravje")
+        expect(warning).to_contain_text("Vsebine se zaklenejo ob 00:00")
     else:
         expect(warning).not_to_be_visible()
 
@@ -167,3 +166,94 @@ def test_browser_collection_warns_for_selected_file(film, browser):
     expect(warning).to_be_visible()
     page.locator(".video-btn").nth(1).click()
     expect(warning).not_to_be_visible()
+
+
+@pytest.mark.parametrize(
+    "enabled,minutes,late",
+    [
+        (True, 90, False),
+        (True, 91, True),
+        (False, 120, False),
+    ],
+)
+def test_browser_regular_account_uses_custom_movie_cutoff(
+    film, browser, enabled, minutes, late
+):
+    from playwright.sync_api import expect
+
+    film.app.config.update(
+        ADMIN=False,
+        USAGE_LOCK={
+            "enabled": enabled,
+            "start": "22:30",
+            "end": "07:15",
+        },
+    )
+    page = browser.page
+    page.clock.set_fixed_time(
+        datetime(
+            2026,
+            10,
+            14,
+            20,
+            45,
+            tzinfo=fitness.LOCAL_ZONE,
+        )
+    )
+    page.goto(browser.base + f"/movies/play/test/clock?minutes={minutes}")
+    warning = page.locator("#admin-movie-duration-warning")
+    if late:
+        expect(warning).to_be_visible()
+        expect(warning).to_contain_text("presega 22:15")
+        expect(warning).to_contain_text("ob 22:30, do 07:15")
+    else:
+        expect(warning).not_to_be_visible()
+
+
+def test_browser_fullscreen_movie_warning_stays_small_and_above_subtitles(
+    film, browser
+):
+    from playwright.sync_api import expect
+
+    film.app.config.update(
+        ADMIN=False,
+        USAGE_LOCK={
+            "enabled": True,
+            "start": "00:00",
+            "end": "05:00",
+        },
+    )
+    page = browser.page
+    page.clock.set_fixed_time(
+        datetime(
+            2026,
+            10,
+            14,
+            23,
+            50,
+            tzinfo=fitness.LOCAL_ZONE,
+        )
+    )
+    page.goto(browser.base + "/movies/play/test/clock")
+    warning = page.locator("#admin-movie-duration-warning")
+    expect(warning).to_be_visible()
+    page.locator(".plyr-container").evaluate(
+        "host => host.requestFullscreen()"
+    )
+    expect(warning).to_have_class(
+        "alert alert-warning usage-fullscreen-warning"
+    )
+    expect(warning).to_contain_text("zaklep 00:00")
+    host = page.evaluate(
+        "document.fullscreenElement.getBoundingClientRect().toJSON()"
+    )
+    box = warning.bounding_box()
+    assert box["width"] <= 280
+    assert box["height"] <= 65
+    assert box["y"] + box["height"] < host["y"] + host["height"] * 0.4
+    assert page.evaluate("document.fullscreenElement !== null")
+    expect(page.locator("#admin-night-warning")).to_have_count(0)
+    page.screenshot(path="/private/tmp/marinkino-fullscreen-lock-warning.png")
+    page.evaluate("document.exitFullscreen()")
+    expect(warning).to_have_class("alert alert-warning")
+    expect(warning).to_contain_text("Predvideni konec filma")

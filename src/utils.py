@@ -98,6 +98,7 @@ class User(UserMixin):
         self.id = username
         self.is_admin = users.get(username, {}).get("is_admin", False)
         self.emails = users.get(username, {}).get("emails", [])
+        self.usage_lock = users.get(username, {}).get("usage_lock")
         self.must_change_password = users.get(username, {}).get(
             "must_change_password", False
         )

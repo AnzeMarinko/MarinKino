@@ -202,12 +202,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!video) return;
 
     video.addEventListener("dblclick", () => {
-        if (!document.fullscreenElement) {
-            // Vklopi celozaslonski način
-            if (video.requestFullscreen) {
-                video.requestFullscreen();
-            } else if (video.webkitRequestFullscreen) { // Safari
-                video.webkitRequestFullscreen();
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            // Fullscreen the player wrapper so notices stay above subtitles.
+            const host = video.closest('.plyr, .plyr-container') || video;
+            if (host.requestFullscreen) {
+                host.requestFullscreen();
+            } else if (host.webkitRequestFullscreen) { // Safari
+                host.webkitRequestFullscreen();
             } else if (video.msRequestFullscreen) { // IE11
                 video.msRequestFullscreen();
             }

@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}
+{% set pagetitle = "Potrdi e-naslov" %}
+{% block heading %}Potrdi novi e-naslov{% endblock %}
+{% block intro %}Potrditev poveže novi e-naslov s tvojim računom.{% endblock %}
+{% block form_title %}Potrditev e-naslova{% endblock %}
+{% block auth_content %}
+<p>Novi glavni e-naslov: <strong>{{ email }}</strong></p>
+<form method="post" class="auth-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="auth-primary" type="submit">Potrdi spremembo e-naslova</button>
+</form>
+<a class="auth-back" href="/account/settings">Nazaj na uporabniške nastavitve</a>
+{% endblock %}

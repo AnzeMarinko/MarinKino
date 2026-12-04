@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote, urlencode
 
 import requests
 from flask import (
@@ -24,6 +25,7 @@ from device_sessions import MAX_ADMIN_DEVICES, MAX_DEVICES, DeviceSessionStore
 from mail_jobs import queue_mail
 from security_http import rate_limit_identity
 from security_storage import atomic_write_json, locked_path, serialized_json
+from usage_lock import admin_schedule_valid, default_usage_lock
 from utils import (
     find_user_by_email,
     is_current_admin_view,
@@ -38,6 +40,7 @@ WWW_DOMAIN = os.getenv("WWW_DOMAIN")
 AUTH_RATE_LIMIT = 5
 AUTH_RATE_LIMIT_TTL = 15 * 60
 PASSWORD_MIN_LENGTH = 12
+DEFAULT_NIGHT_THEME = {"enabled": True, "start": "23:00", "end": "05:00"}
 SESSION_ABSOLUTE_LIFETIME_SECONDS = 30 * 24 * 60 * 60
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32))
 # Auth state has its own bounded Redis, isolated from public statistics.
@@ -291,6 +294,11 @@ def login():
             auth_stat("login", username)
             if users[username].get("must_change_password"):
                 return redirect(url_for("auth.change_password"))
+            next_url = request.args.get("next", "")
+            if re.fullmatch(
+                r"/account/email/confirm/[A-Za-z0-9_-]{43}", next_url
+            ):
+                return redirect(next_url)
             if users[username].get("first_login", True):
                 return redirect(url_for("auth.welcome"))
             return redirect(url_for("home"))
@@ -567,6 +575,7 @@ def reset_password(token):
         device_sessions.revoke_all(username)
         users[username]["credential_version"] = secrets.token_urlsafe(24)
         users[username]["password_hash"] = generate_password_hash(new_password)
+        users[username].pop("pending_email", None)
         users[username].pop("reset_token_hash", None)
         users[username].pop("reset_expiry", None)
         users[username].pop("setup_token_hash", None)
@@ -621,6 +630,7 @@ def change_password():
 
         device_sessions.revoke_all(current_user.id)
         for key in (
+            "pending_email",
             "reset_token_hash",
             "reset_expiry",
             "setup_token_hash",
@@ -642,3 +652,197 @@ def change_password():
         return redirect(url_for("auth.login"))
 
     return render_template("change_password.html")
+
+
+@auth_bp.app_context_processor
+def account_preferences():
+    preferences = DEFAULT_NIGHT_THEME
+    if current_user.is_authenticated:
+        preferences = users.get(current_user.id, {}).get(
+            "night_theme", DEFAULT_NIGHT_THEME
+        )
+    user_data = users.get(current_user.get_id(), {})
+    lock = user_data.get("usage_lock") or default_usage_lock(
+        user_data.get("is_admin", False)
+    )
+    if user_data.get("is_admin") and not admin_schedule_valid(lock):
+        lock = default_usage_lock(True)
+    return {"night_theme": preferences, "usage_lock": lock}
+
+
+@auth_bp.route("/account/settings", methods=["GET", "POST"])
+@login_required
+def account_settings():
+    if request.method == "POST":
+        section = request.form.get("settings_section", "night_theme")
+        if section not in {"night_theme", "usage_lock"}:
+            return "", 400
+        prefix = "usage" if section == "usage_lock" else "night"
+        mode = request.form.get(f"{prefix}_mode")
+        preferences = (
+            default_usage_lock(True)
+            if section == "usage_lock"
+            else dict(DEFAULT_NIGHT_THEME)
+        )
+        if mode == "disabled":
+            preferences["enabled"] = False
+        elif mode == "custom":
+            start = request.form.get(f"{prefix}_start", "")
+            end = request.form.get(f"{prefix}_end", "")
+            if (
+                not all(
+                    re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t)
+                    for t in (start, end)
+                )
+                or start == end
+            ):
+                flash("Vnesi različni veljavni uri začetka in konca.", "error")
+                return render_template("account_settings.html"), 400
+            preferences.update(start=start, end=end)
+        elif mode != "default":
+            return "", 400
+        if (
+            section == "usage_lock"
+            and users[current_user.id].get("is_admin")
+            and not admin_schedule_valid(preferences)
+        ):
+            flash(
+                "Skrbnik zaklepa ne more izklopiti. Začetek in konec "
+                "lahko prilagodi za največ eno uro od 00:00–05:00.",
+                "error",
+            )
+            return render_template("account_settings.html"), 400
+        with locked_path(users_file):
+            users[current_user.id][section] = preferences
+            save_users()
+        flash("Uporabniške nastavitve so shranjene.", "success")
+        return redirect(url_for("auth.account_settings"))
+    return render_template("account_settings.html")
+
+
+@auth_bp.post("/account/email")
+@login_required
+def change_email():
+    email = request.form.get("email", "").strip()
+    if auth_rate_limited(current_user.id, "email_change"):
+        flash("Preveč zahtev. Poskusi znova čez nekaj minut.", "error")
+        return render_template("account_settings.html"), 429
+    if len(email) > 254 or not re.fullmatch(
+        r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", email
+    ):
+        flash("Vnesi veljaven e-naslov.", "error")
+        return redirect(url_for("auth.account_settings"))
+    base_url = public_base_url()
+    if not base_url:
+        flash("Pošiljanje potrditve ni nastavljeno.", "error")
+        return redirect(url_for("auth.account_settings"))
+    with locked_path(users_file):
+        user = users[current_user.id]
+        if not check_password_hash(
+            user["password_hash"], request.form.get("current_password", "")
+        ):
+            flash("Trenutno geslo ni pravilno.", "error")
+            return redirect(url_for("auth.account_settings"))
+        if find_user_by_email(email, dict(users)) is not None:
+            flash("E-naslov je že registriran.", "error")
+            return redirect(url_for("auth.account_settings"))
+        token = secrets.token_urlsafe(32)
+        user["pending_email"] = {
+            "email": email,
+            "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+            "expiry": (
+                datetime.now(timezone.utc) + timedelta(minutes=30)
+            ).isoformat(),
+        }
+        save_users()
+    link = base_url + url_for("auth.confirm_email", token=token)
+    queue_mail(
+        to=[email],
+        subject="MarinKino - Potrditev e-naslova",
+        text=(
+            f"Za potrditev novega e-naslova odpri {link}. "
+            "Prijavi se v svoj račun in potrdi spremembo. "
+            "Povezava poteče čez 30 minut."
+        ),
+        batch_id="email_change",
+    )
+    flash(
+        "Potrditvena povezava je poslana na novi e-naslov. "
+        "Do potrditve ostane trenutni naslov nespremenjen.",
+        "info",
+    )
+    return redirect(url_for("auth.account_settings"))
+
+
+@auth_bp.route("/account/email/confirm/<token>", methods=["GET", "POST"])
+@login_required
+@serialized_json(lambda: users_file)
+def confirm_email(token):
+    user = users[current_user.id]
+    pending = user.get("pending_email")
+    if (
+        not pending
+        or not secrets.compare_digest(
+            pending["token_hash"], hashlib.sha256(token.encode()).hexdigest()
+        )
+        or datetime.fromisoformat(pending["expiry"])
+        <= datetime.now(timezone.utc)
+    ):
+        flash("Potrditvena povezava ni veljavna ali je potekla.", "error")
+        return redirect(url_for("auth.account_settings"))
+    if request.method == "POST":
+        if find_user_by_email(pending["email"], dict(users)) is not None:
+            flash("E-naslov je že registriran.", "error")
+        else:
+            emails = user.get("emails", [])
+            if emails:
+                _queue_email_change_notice(
+                    current_user.id, emails[0], pending["email"]
+                )
+            user["emails"] = [pending["email"], *emails[1:]]
+            user.pop("pending_email")
+            save_users()
+            flash("E-naslov je potrjen in spremenjen.", "success")
+        return redirect(url_for("auth.account_settings"))
+    return render_template("confirm_email.html", email=pending["email"])
+
+
+def _queue_email_change_notice(username, old_email, new_email):
+    subject = "MarinKino - Nepooblaščena sprememba e-naslova"
+    body = (
+        "Pozdravljeni,\n\n"
+        f"spremembe e-naslova za uporabnika {username} nisem izvedel/-la.\n"
+        f"Prejšnji e-naslov: {old_email}\n"
+        f"Novi e-naslov: {new_email}\n\n"
+        "Prosim za čimprejšnji pregled in pomoč pri zaščiti računa."
+    )
+    report_link = "mailto:anze@anzemarinko.si?" + urlencode(
+        {"subject": subject, "body": body}, quote_via=quote
+    )
+    # Persist the notification before replacing the old address.
+    queue_mail(
+        to=[old_email],
+        subject="MarinKino - Vaš e-naslov je bil spremenjen",
+        text=(
+            f"Uporabniku {username} je bil dodeljen drug e-naslov.\n\n"
+            f"Prejšnji e-naslov: {old_email}\n"
+            f"Novi e-naslov: {new_email}\n\n"
+            "Če tega niste storili vi, čim prej obvestite skrbnika strani.\n"
+            f"Pripravite e-pošto za skrbnika: {report_link}"
+        ),
+        html=render_template(
+            "mail_email_changed.html",
+            username=username,
+            old_email=old_email,
+            new_email=new_email,
+            report_link=report_link,
+            mail_base_url=public_base_url(),
+        ),
+        batch_id="email_change_notice",
+    )
+
+
+@auth_bp.get("/account/usage-lock")
+@login_required
+def usage_locked():
+    return render_template("usage_locked.html")

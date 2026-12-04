@@ -1,0 +1,15 @@
+{% extends "mail_base.html" %}
+{% from 'partials/mail_components.html' import button, fallback, note %}
+{% block mail_title %}Vaš e-naslov je bil spremenjen{% endblock %}
+{% block mail_preheader %}Uporabniku {{ username }} je bil dodeljen drug e-naslov.{% endblock %}
+{% block mail_content %}
+<p style="margin:0 0 16px;">Pozdravljeni,</p>
+<p style="margin:0 0 16px;">uporabniku <strong>{{ username }}</strong> je bil dodeljen drug e-naslov.</p>
+<p style="margin:0 0 16px;">Prejšnji e-naslov: <strong>{{ old_email }}</strong><br>Novi e-naslov: <strong>{{ new_email }}</strong></p>
+{% call note() %}<strong>Če tega niste storili vi, čim prej obvestite skrbnika strani.</strong>{% endcall %}
+{{ button(report_link, 'Obvesti skrbnika strani') }}
+<p style="margin:16px 0;">Povezava odpre vaš e-poštni program s pripravljenim sporočilom. Preglejte ga in pošljite skrbniku.</p>
+{{ fallback(report_link, 'Če gumb ne deluje, uporabite spodnjo povezavo ali pišite na anze@anzemarinko.si:') }}
+<p style="margin:22px 0 0;">Lep pozdrav,<br>MarinKino</p>
+{% endblock %}
+{% block mail_footer %}Varnostno obvestilo je poslano na prejšnji e-naslov vašega računa.{% endblock %}

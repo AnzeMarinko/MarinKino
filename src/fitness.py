@@ -200,6 +200,9 @@ def validate(collection, data):
         "tutorial_url": tutorial,
         "training_style": style,
         "equipment": equipment,
+        "load_kg": number(data.get("load_kg"), "Teža uteži", 0, 500)
+        if kind == "strength"
+        else None,
         "cadence_rpm": number(data.get("cadence_rpm"), "Kadenca", 20, 220)
         if kind == "cycling"
         else None,
@@ -224,7 +227,7 @@ def validate(collection, data):
     return result
 
 
-def validate_profile(data):
+def validate_profile(data, is_admin=False):
     if not isinstance(data, dict):
         raise ValidationError("Pričakovane so nastavitve.")
     result = {
@@ -249,6 +252,65 @@ def validate_profile(data):
     }
     if result["strength_goal"] != int(result["strength_goal"]):
         raise ValidationError("Cilj števila vadb mora biti celo število.")
+    sex = data.get("sex") or None
+    if sex not in (None, "female", "male", "unspecified"):
+        raise ValidationError("Izberi veljaven spol.")
+    birth_month = data.get("birth_month") or None
+    if birth_month is not None:
+        if not isinstance(birth_month, str) or not re.fullmatch(
+            r"[0-9]{4}-(?:0[1-9]|1[0-2])", birth_month
+        ):
+            raise ValidationError("Izberi mesec in leto rojstva.")
+        if not "1900-01" <= birth_month <= now_local().strftime("%Y-%m"):
+            raise ValidationError("Mesec rojstva ni veljaven.")
+    enforce = data.get("enforce_activity", is_admin)
+    if type(enforce) is not bool or (is_admin and not enforce):
+        raise ValidationError(
+            "Skrbnik omejitve minimalne aktivnosti ne more izklopiti."
+            if is_admin
+            else "Izberi veljavno omejitev aktivnosti."
+        )
+    result.update(sex=sex, birth_month=birth_month, enforce_activity=enforce)
+    for key in (
+        "endurance_count",
+        "strength_count",
+        "endurance_days",
+        "strength_days",
+    ):
+        value = number(
+            data.get(key, 7 if key.endswith("days") else 1),
+            key,
+            1,
+            30 if key.endswith("days") else 100,
+        )
+        if value is None or value != int(value):
+            raise ValidationError(
+                "Število vadb in dni mora biti pozitivno celo število."
+            )
+        result[key] = int(value)
+    for key in (
+        "min_weight_kg",
+        "max_weight_kg",
+        "min_waist_cm",
+        "max_waist_cm",
+    ):
+        result[key] = number(
+            data.get(key), "Želeni razpon", 1, 600 if "weight" in key else 400
+        )
+    for low, target, high in (
+        ("min_weight_kg", "target_weight_kg", "max_weight_kg"),
+        ("min_waist_cm", "target_waist_cm", "max_waist_cm"),
+    ):
+        values = [
+            result[key]
+            for key in (low, target, high)
+            if result[key] is not None
+        ]
+        if values != sorted(values):
+            raise ValidationError(
+                "Minimum, cilj in maksimum morajo biti "
+                "v naraščajočem vrstnem redu."
+            )
     return result
 
 
@@ -262,6 +324,7 @@ def database(path):
         pass
     else:
         os.close(fd)
+    os.chmod(path, 0o600)
     connection = sqlite3.connect(path, timeout=15)
     connection.row_factory = sqlite3.Row
     try:
@@ -465,17 +528,25 @@ def plan_progress(state):
         return bool(actual and actual.get("plan_id") == plan["id"])
 
     week = [row for row in state["plan"] if first <= row["date"] <= last]
-    # Both categories must be logged within the same rolling seven-day window.
+    profile = state["profile"]
     recent_activities = [
         row
         for row in state["activities"]
         if (today - timedelta(days=6)) <= local_date(row) <= today
     ]
     endurance = sum(
-        row["kind"] in ("cycling", "running") for row in recent_activities
+        row["kind"] in ("cycling", "running")
+        and today - timedelta(days=profile["endurance_days"] - 1)
+        <= local_date(row)
+        <= today
+        for row in state["activities"]
     )
     cardio_or_strength = sum(
-        row["kind"] in ("cardio", "strength") for row in recent_activities
+        row["kind"] in ("cardio", "strength")
+        and today - timedelta(days=profile["strength_days"] - 1)
+        <= local_date(row)
+        <= today
+        for row in state["activities"]
     )
     week_completed = [
         row
@@ -500,7 +571,13 @@ def plan_progress(state):
         and row["status"] == "planned"
     ]
     return {
-        "allowed": endurance > 0 and cardio_or_strength > 0,
+        "allowed": endurance >= profile["endurance_count"]
+        and cardio_or_strength >= profile["strength_count"],
+        "enforce_activity": profile["enforce_activity"],
+        "endurance_count": profile["endurance_count"],
+        "endurance_days": profile["endurance_days"],
+        "strength_count": profile["strength_count"],
+        "strength_days": profile["strength_days"],
         "recent_endurance": endurance,
         "recent_cardio_or_strength": cardio_or_strength,
         "recent_activities": len(recent_activities),
@@ -554,6 +631,17 @@ def read_state(connection, user_id, plan_start=None):
     profile = {
         "target_weight_kg": None,
         "target_waist_cm": None,
+        "min_weight_kg": None,
+        "max_weight_kg": None,
+        "min_waist_cm": None,
+        "max_waist_cm": None,
+        "sex": None,
+        "birth_month": None,
+        "enforce_activity": False,
+        "endurance_count": 1,
+        "endurance_days": 7,
+        "strength_count": 1,
+        "strength_days": 7,
         **profile,
     }
     materialize_schedule(connection, user_id, plan_start)
@@ -611,8 +699,9 @@ def weighing_status(measurements, today=None):
         "last_date": last_date.isoformat(),
         "days": days,
         "reminder": days > 7,
-        "orange": days > 14 and last_date >= date_months_before(today, 1),
-        "red": last_date < date_months_before(today, 1),
+        "yellow": days >= 14,
+        "orange": last_date <= date_months_before(today, 1),
+        "red": last_date <= date_months_before(today, 2),
         "locked": last_date < date_months_before(today, 2),
     }
 
@@ -697,6 +786,51 @@ def activity_totals(entries):
     return result
 
 
+def activity_recency(state):
+    today = now_local().date()
+    result = []
+    for key, kinds in (
+        ("endurance", ("cycling", "running")),
+        ("strength", ("strength", "cardio")),
+    ):
+        dates = sorted(
+            (
+                local_date(row)
+                for row in state["activities"]
+                if row["kind"] in kinds
+            ),
+            reverse=True,
+        )
+        days = state["profile"][f"{key}_days"]
+        minimum = state["profile"][f"{key}_count"]
+        count = sum(
+            today - timedelta(days=days - 1) <= day <= today for day in dates
+        )
+        if not dates:
+            status = "empty"
+        elif count < minimum:
+            status = "red"
+        else:
+            age = (today - dates[minimum - 1]).days
+            status = (
+                "green"
+                if age < days * 0.5
+                else "yellow"
+                if age < days * 0.8
+                else "orange"
+            )
+        result.append(
+            {
+                "key": key,
+                "status": status,
+                "count": count,
+                "minimum": minimum,
+                "period_days": days,
+            }
+        )
+    return result
+
+
 def enrich(state):
     height = state["profile"]["height_cm"]
     for row in state["measurements"]:
@@ -715,6 +849,7 @@ def enrich(state):
         for row in state[collection]:
             row.update(session_statistics(row))
             for key, default in (
+                ("load_kg", None),
                 ("training_style", None),
                 ("equipment", None),
                 ("cadence_rpm", None),
@@ -725,6 +860,10 @@ def enrich(state):
         {**validate("templates", suggestion), "id": suggestion["id"]}
         for suggestion in SUGGESTIONS
     ]
+    from health_reference import reference_ranges
+
+    state["activity_recency"] = activity_recency(state)
+    state["reference_ranges"] = reference_ranges(state["profile"], today)
     state["general_advice"] = GENERAL_ADVICE
     state["styles"] = STYLES
     state["equipment"] = EQUIPMENT

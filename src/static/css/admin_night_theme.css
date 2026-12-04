@@ -1,4 +1,4 @@
-/* Admin-only, device-local 22:00–05:00 palette. */
+/* Shared night palette; account preferences use the device clock. */
 html[data-admin-night-theme] {
   color-scheme: dark;
   --night-bg: #141311;
@@ -66,7 +66,8 @@ html[data-admin-night-theme] :is(.table, .admin-table) { --bs-table-bg: var(--ni
 html[data-admin-night-theme] :is(th, td) { color: var(--night-text) !important; background-color: var(--night-surface) !important; border-color: var(--night-border) !important; }
 html[data-admin-night-theme] dialog::backdrop { background: #080706cc; }
 html[data-admin-night-theme] .fitness-chart svg text { fill: var(--night-muted) !important; }
-html[data-admin-night-theme] .js-plotly-plot .main-svg { background: var(--night-surface) !important; }
+html[data-admin-night-theme] .js-plotly-plot .svg-container { background: var(--night-surface) !important; }
+html[data-admin-night-theme] .js-plotly-plot .main-svg { background: transparent !important; }
 html[data-admin-night-theme] .js-plotly-plot .bg { fill: var(--night-surface) !important; }
 html[data-admin-night-theme] .js-plotly-plot text { fill: var(--night-text) !important; }
 html[data-admin-night-theme] .js-plotly-plot .gridlayer path { stroke: var(--night-border) !important; }
@@ -76,3 +77,35 @@ html[data-admin-night-theme] .CodeMirror-selected { background: #65513d !importa
 html[data-admin-night-theme] :focus-visible { outline-color: var(--night-accent) !important; }
 html[data-admin-night-theme] :is(.player-section, .queue-section, .playlist-section, .album-item, .album-item-private-badge, .blog-gallery-stage, .blog-gallery-editor > article, .blog-gallery-select img, .home-primary, .home-secondary, .home-art-note, .home-art-game, .blog-subscribe-icon, .markdown-preview) { background: var(--night-surface) !important; color: var(--night-text) !important; border-color: var(--night-border) !important; }
 html[data-admin-night-theme] body { background: var(--night-bg) !important; }
+
+/* Override page-local light palettes, including secondary labels and charts. */
+html[data-admin-night-theme] :is(.auth-lead, .auth-tip, .auth-description, .auth-help, .auth-feedback, .auth-eyebrow, .site-user-name small, .site-brand small, .site-guest-greeting, .site-footer p, .site-footer small, .blog-meta, .blog-post-meta, .movie-meta, .movie-description, .fitness-chart-legend, .admin-stat-label) { color: var(--night-muted) !important; }
+html[data-admin-night-theme] :is(.auth-intro, .account-heading, .auth-breaks strong, .admin-stat strong, .site-user-name strong, .site-brand strong) { color: var(--night-text) !important; }
+html[data-admin-night-theme] :is(.badge, .genre-badge, .auth-caps-warning, .auth-tip, .fitness-chart-tooltip rect) { background: var(--night-raised) !important; color: var(--night-text) !important; border-color: var(--night-border) !important; }
+html[data-admin-night-theme] .fitness-chart-tooltip rect { fill: var(--night-raised) !important; stroke: var(--night-accent) !important; }
+html[data-admin-night-theme] .fitness-chart svg :is(polyline:not(.fitness-chart-comparable), .fitness-chart-point) { stroke: #8ed5d9 !important; }
+html[data-admin-night-theme] .fitness-chart svg .fitness-chart-point { fill: #8ed5d9 !important; }
+html[data-admin-night-theme] .fitness-chart svg .fitness-chart-comparable { stroke: #a4d49b !important; }
+html[data-admin-night-theme] .fitness-chart svg line:not(.fitness-chart-guide) { stroke: var(--night-border) !important; }
+html[data-admin-night-theme] .js-plotly-plot :is(.hoverlayer .hovertext path, .legend .bg) { fill: var(--night-raised) !important; stroke: var(--night-border) !important; }
+html[data-admin-night-theme] .js-plotly-plot .modebar { background: var(--night-surface) !important; }
+html[data-admin-night-theme] .js-plotly-plot .modebar-btn path { fill: var(--night-muted) !important; }
+html[data-admin-night-theme] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+html[data-admin-night-theme] :is(.progress, progress) { background: var(--night-raised); color: var(--night-accent); }
+html[data-admin-night-theme] progress::-webkit-progress-bar { background: var(--night-raised); }
+html[data-admin-night-theme] progress::-webkit-progress-value { background: var(--night-accent); }
+html[data-admin-night-theme] progress::-moz-progress-bar { background: var(--night-accent); }
+html[data-admin-night-theme] a:focus-visible { outline: 2px solid var(--night-accent); outline-offset: 3px; }
+html[data-admin-night-theme] body { --admin-soft: var(--night-raised); }
+html[data-admin-night-theme] :is(.movies-heading, .movie-filters, .movies-empty, .movie-view .movie-page > .description, .user-notes-section, .add-alert-form, .private-modal-content, .fitness-info-tooltip, .fitness-wellbeing-grid p, .blog-related a, .blog-gallery-caption, .site-user-icon) { background: var(--night-surface) !important; color: var(--night-text) !important; border-color: var(--night-border) !important; }
+html[data-admin-night-theme] :is(.audio-page-heading p, .audio-results, .track-title, .track-artist, .track-name, .track-duration, .album-item-count, .audio-player-hint, .audio-track-meta, .audio-empty, .audio-player-heading, .track-tags, .track-album, .time-display, .fitness-goal) { color: var(--night-muted) !important; }
+html[data-admin-night-theme] .js-plotly-plot :is(.scatterlayer .js-line, .scatterlayer .point, .barlayer .point path, .legend .traces .legendlines) { filter: brightness(1.6); }
+html[data-admin-night-theme] .js-plotly-plot :is(.zerolinelayer path, .xlines-above, .ylines-above) { stroke: var(--night-border) !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="green"] { background: #243c2b !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="green"] strong { color: #b6e4bc !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="yellow"] { background: #3b3420 !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="yellow"] strong { color: #f0db95 !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="orange"] { background: #432e20 !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="orange"] strong { color: #f3c397 !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="red"] { background: #462926 !important; }
+html[data-admin-night-theme] #fitness-recency [data-status="red"] strong { color: #efc0b6 !important; }

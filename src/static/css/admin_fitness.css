@@ -87,3 +87,24 @@
 .fitness-progress-item progress { display: block; width: 100%; height: 12px; accent-color: var(--admin-accent); }
 .fitness-scatter-detail { min-height: 2.5em; color: var(--admin-muted); }
 @media (max-width: 650px) { .fitness-suggestion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fitness-reference { grid-column: 1 / -1; min-width: 0; padding: 1rem; border: 1px solid var(--admin-border); border-radius: .75rem; }
+.fitness-reference h3 { margin: .75rem 0 !important; }
+.fitness-reference p, .fitness-kind-guide p { font-size: .85rem; line-height: 1.6; overflow-wrap: anywhere; }
+.fitness-reference-bands { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: 1rem; }
+.fitness-reference-bands > div { flex: 1 1 150px; padding: .8rem; border: 2px solid currentColor; border-radius: .5rem; background: var(--admin-soft); }
+.fitness-reference-bands strong, .fitness-reference-bands span, .fitness-reference-bands small { display: block; }
+.fitness-reference-bands [data-band="0"] { color: #536fab; }
+.fitness-reference-bands [data-band="1"] { color: #367447; }
+.fitness-reference-bands [data-band="2"] { color: #91621b; }
+.fitness-reference-bands [data-band="3"] { color: #a14a43; }
+html[data-admin-night-theme] .fitness-reference-bands [data-band="0"] { color: #adc8ff; }
+html[data-admin-night-theme] .fitness-reference-bands [data-band="1"] { color: #b6e4bc; }
+html[data-admin-night-theme] .fitness-reference-bands [data-band="2"] { color: #f0db95; }
+html[data-admin-night-theme] .fitness-reference-bands [data-band="3"] { color: #efc0b6; }
+.fitness-kind-guide { min-width: 0; }
+.fitness-kind-guide .fitness-suggestion { width: 100%; }
+html[data-admin-night-theme] .health-page { --admin-soft: var(--night-raised); }
+.fitness-video { margin-block: .75rem; min-width: 0; }
+.fitness-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: .5rem; }
+.fitness-video small { display: block; margin-top: .4rem; font-size: .75rem; color: var(--admin-muted); }
+.fitness-video-load { max-width: 100%; white-space: normal; }

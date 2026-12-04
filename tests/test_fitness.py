@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import pytest
 from flask import Flask, render_template, session
-from flask_login import LoginManager, UserMixin
+from flask_login import LoginManager, UserMixin, current_user
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.serving import make_server
 
@@ -64,6 +64,16 @@ def ui(tmp_path, monkeypatch):
         def is_admin(self):
             return app.config["ADMIN"]
 
+        @property
+        def usage_lock(self):
+            return app.config.get("USAGE_LOCK")
+
+    @app.context_processor
+    def usage_context():
+        from usage_lock import usage_preferences
+
+        return {"usage_lock": usage_preferences(current_user)}
+
     manager = LoginManager(app)
     manager.user_loader(lambda _id: User())
 
@@ -84,13 +94,13 @@ def ui(tmp_path, monkeypatch):
 
 
 def create(ui, collection, **payload):
-    response = ui.client.post(f"/admin/fitness/{collection}", json=payload)
+    response = ui.client.post(f"/health/{collection}", json=payload)
     assert response.status_code == 201, response.text
     return response.json["entry"]
 
 
 def state(ui):
-    response = ui.client.get("/admin/fitness/data")
+    response = ui.client.get("/health/data")
     assert response.status_code == 200
     return response.json
 
@@ -132,13 +142,18 @@ def gated(ui):
         ui.app.add_url_rule(
             f"/auth/{endpoint}", f"auth.{endpoint}", lambda: "auth"
         )
+    ui.app.add_url_rule(
+        "/account/usage-lock",
+        "auth.usage_locked",
+        lambda: render_template("usage_locked.html"),
+    )
     init_fitness_access(ui.app)
     return ui
 
 
 def complete_plan(ui, plan, **overrides):
     response = ui.client.post(
-        f"/admin/fitness/plan/{plan['id']}/complete",
+        f"/health/plan/{plan['id']}/complete",
         json={"timestamp": "2026-10-14T12:00:00", **overrides},
     )
     assert response.status_code in (200, 201), response.text
@@ -156,20 +171,18 @@ def test_recurring_schedule_is_iso_parity_and_idempotent(ui):
     }
     assert len(state(ui)["plan"]) == len(first["plan"])
     assert len({row["id"] for row in first["plan"]}) == 3
-    future = ui.client.get("/admin/fitness/data?start=2026-12-28").json
+    future = ui.client.get("/health/data?start=2026-12-28").json
     plans = {row["date"]: row for row in future["plan"]}
     assert plans["2026-12-28"]["schedule_id"] == odd["id"]  # ISO 53
     assert plans["2027-01-04"]["schedule_id"] == odd["id"]  # ISO 1
-    following = ui.client.get("/admin/fitness/data?start=2027-01-11").json
+    following = ui.client.get("/health/data?start=2027-01-11").json
     assert (
         next(row for row in following["plan"] if row["date"] == "2027-01-11")[
             "schedule_id"
         ]
         == even["id"]
     )
-    assert (
-        ui.client.get("/admin/fitness/data?start=invalid").status_code == 400
-    )
+    assert ui.client.get("/health/data?start=invalid").status_code == 400
 
 
 @pytest.mark.parametrize(
@@ -186,7 +199,7 @@ def test_recurring_schedule_is_iso_parity_and_idempotent(ui):
 )
 def test_recurring_schedule_validation(ui, parity, weekday):
     response = ui.client.post(
-        "/admin/fitness/schedule",
+        "/health/schedule",
         json={
             "kind": "running",
             "parity": parity,
@@ -213,7 +226,7 @@ def test_recurring_completion_preserves_history_and_future_copies(ui):
     assert complete_plan(ui, current) == activity_id
     assert len(state(ui)["activities"]) == 1
     response = ui.client.put(
-        f"/admin/fitness/schedule/{routine['id']}",
+        f"/health/schedule/{routine['id']}",
         json={
             **routine,
             "title": "Novi tek",
@@ -232,13 +245,13 @@ def test_recurring_completion_preserves_history_and_future_copies(ui):
     }
     assert (
         ui.client.put(
-            f"/admin/fitness/plan/{future['id']}", json=customized
+            f"/health/plan/{future['id']}", json=customized
         ).status_code
         == 200
     )
     assert (
         ui.client.put(
-            f"/admin/fitness/schedule/{routine['id']}",
+            f"/health/schedule/{routine['id']}",
             json={
                 **routine,
                 "title": "Drugi naslov",
@@ -252,9 +265,7 @@ def test_recurring_completion_preserves_history_and_future_copies(ui):
     assert changed["date"] == "2026-10-27"
     assert changed["description"] == "Moja trasa"
     assert (
-        ui.client.delete(
-            f"/admin/fitness/schedule/{routine['id']}"
-        ).status_code
+        ui.client.delete(f"/health/schedule/{routine['id']}").status_code
         == 204
     )
     remaining = state(ui)
@@ -267,14 +278,13 @@ def test_recurring_deleted_occurrence_stays_deleted_and_is_private(ui):
     routine = create(ui, "schedule", kind="cardio", parity="even", weekday=2)
     occurrence = state(ui)["plan"][0]
     assert (
-        ui.client.delete(f"/admin/fitness/plan/{occurrence['id']}").status_code
-        == 204
+        ui.client.delete(f"/health/plan/{occurrence['id']}").status_code == 204
     )
     assert occurrence["id"] not in {row["id"] for row in state(ui)["plan"]}
     assert occurrence["date"] not in {row["date"] for row in state(ui)["plan"]}
     assert (
         ui.client.post(
-            f"/admin/fitness/plan/{occurrence['id']}/complete", json={}
+            f"/health/plan/{occurrence['id']}/complete", json={}
         ).status_code
         == 404
     )
@@ -282,14 +292,12 @@ def test_recurring_deleted_occurrence_stays_deleted_and_is_private(ui):
     assert state(ui)["schedule"] == []
     assert state(ui)["plan"] == []
     assert (
-        ui.client.delete(
-            f"/admin/fitness/schedule/{routine['id']}"
-        ).status_code
+        ui.client.delete(f"/health/schedule/{routine['id']}").status_code
         == 404
     )
     assert (
         ui.client.post(
-            f"/admin/fitness/plan/{occurrence['id']}/complete", json={}
+            f"/health/plan/{occurrence['id']}/complete", json={}
         ).status_code
         == 404
     )
@@ -318,12 +326,12 @@ def test_access_requires_both_activity_groups_in_last_seven_days(
         == 1
     )
     assert ui.client.get("/music").status_code == 200
-    ui.client.delete(f"/admin/fitness/activities/{endurance['id']}")
+    ui.client.delete(f"/health/activities/{endurance['id']}")
     assert ui.client.get("/music").status_code == 302
     assert state(ui)["plan_progress"]["recent_cardio_or_strength"] == 1
     create(ui, "activities", kind=endurance_kind)
     assert ui.client.get("/music").status_code == 200
-    ui.client.delete(f"/admin/fitness/activities/{strength['id']}")
+    ui.client.delete(f"/health/activities/{strength['id']}")
     assert ui.client.get("/music").status_code == 302
 
 
@@ -342,9 +350,10 @@ def test_weighing_reminder_and_lock_date_thresholds():
         )
 
     assert not status("2026-10-01")["orange"]  # Exactly 14 days.
-    assert status("2026-09-30")["orange"]  # More than 14 days.
-    assert not status("2026-09-15")["red"]  # Exactly one month.
-    assert status("2026-09-14")["red"]
+    assert not status("2026-09-30")["orange"]
+    assert status("2026-09-15")["orange"]  # One calendar month.
+    assert not status("2026-09-14")["red"]
+    assert status("2026-08-15")["red"]  # Two calendar months.
     assert not status("2026-08-15")["locked"]  # Exactly two months.
     assert status("2026-08-14")["locked"]
     assert fitness.weighing_status([], today=today)["reminder"]
@@ -366,7 +375,7 @@ def test_stale_weighing_locks_content_until_new_measurement(gated):
     assert response.status_code == 302
     assert "minila več kot dva meseca" in ui.client.get(response.location).text
     assert ui.client.get("/blog").status_code == 302
-    assert ui.client.get("/admin/fitness").status_code == 200
+    assert ui.client.get("/health").status_code == 200
     response = ui.client.post("/music/rate", json={})
     assert response.status_code == 423
     assert "meritev teže" in response.json["error"]
@@ -396,11 +405,11 @@ def test_access_blocks_content_without_recent_activity(gated):
     ):
         response = ui.client.get(path)
         assert response.status_code == 302
-        assert response.location.endswith("/admin/fitness")
+        assert response.location.endswith("/health")
         assert response.headers["Cache-Control"] == "private, no-store"
     response = ui.client.post("/music/rate", json={})
     assert response.status_code == 423
-    assert response.json["fitness_url"] == "/admin/fitness"
+    assert response.json["fitness_url"] == "/health"
     assert (
         ui.client.get(
             "/movies", headers={"Accept": "application/json"}
@@ -408,7 +417,7 @@ def test_access_blocks_content_without_recent_activity(gated):
         == 423
     )
     for path in (
-        "/admin/fitness",
+        "/health",
         "/auth/login",
         "/auth/logout",
         "/auth/change_password",
@@ -431,10 +440,10 @@ def test_redirect_flashes_once_and_fitness_does_not_check_access(gated):
     with patch.object(
         cache, "get", side_effect=AssertionError("No gate inside fitness")
     ):
-        response = ui.client.get("/admin/fitness")
+        response = ui.client.get("/health")
         assert response.status_code == 200
         assert "Ostale vsebine so zaklenjene." in response.text
-        for path in ("/admin/fitness", "/admin/fitness/data"):
+        for path in ("/health", "/health/data"):
             response = ui.client.get(path)
             assert response.status_code == 200
             assert "Ostale vsebine so zaklenjene." not in response.text
@@ -484,7 +493,9 @@ def test_access_cache_checks_once_for_concurrent_visits(gated):
     [
         (0, 0, True),
         (3, 0, True),
-        (5, 59, True),
+        (4, 59, True),
+        (5, 0, False),
+        (5, 59, False),
         (6, 0, False),
         (23, 49, False),
         (23, 50, False),
@@ -509,7 +520,7 @@ def test_night_lock_boundaries_override_completed_fitness(
     response = ui.client.get("/weather")
     assert response.status_code == (302 if locked else 200)
     if locked:
-        assert response.location == "/admin/fitness"
+        assert response.location == "/account/usage-lock"
         assert "Nočni počitek" in ui.client.get(response.location).text
 
 
@@ -528,7 +539,7 @@ def test_night_lock_uses_device_zone_without_fitness_database(gated):
         response = ui.client.post("/music/rate", json={})
         assert response.status_code == 423
         assert "Nočni počitek" in response.json["error"]
-        assert ui.client.get("/admin/fitness").status_code == 200
+        assert ui.client.get("/health").status_code == 200
     ui.app.config["ADMIN"] = False
     assert ui.client.get("/movies").status_code == 200
 
@@ -539,7 +550,7 @@ def test_unknown_device_zone_keeps_fitness_condition(gated, zone):
     response = gated.client.get("/movies")
     assert response.status_code == 302
     page = gated.client.get(response.location).text
-    assert "V zadnjih 7 dneh zabeleži" in page
+    assert "Zabeleži vsaj" in page
 
 
 def test_night_redirect_clears_preview_and_flashes_once(gated):
@@ -547,14 +558,14 @@ def test_night_redirect_clears_preview_and_flashes_once(gated):
     with ui.client.session_transaction() as sess:
         sess["view_as"] = "anonymous"
     for _ in range(2):
-        response = ui.client.get("/admin/fitness/night-lock")
+        response = ui.client.get("/health/night-lock")
         assert response.status_code == 302
-        assert response.location == "/admin/fitness"
+        assert response.location == "/health"
     with ui.client.session_transaction() as sess:
         assert "view_as" not in sess
         assert len(sess["_flashes"]) == 1
-    assert "Nočni počitek" in ui.client.get("/admin/fitness").text
-    assert "Nočni počitek" not in ui.client.get("/admin/fitness").text
+    assert "Nočni počitek" in ui.client.get("/health").text
+    assert "Nočni počitek" not in ui.client.get("/health").text
 
 
 def test_blog_night_exception_keeps_activity_condition(gated, monkeypatch):
@@ -607,10 +618,10 @@ def test_browser_blog_stays_open_across_midnight(gated, browser, monkeypatch):
         "Nočni počitek"
     )
     page.goto(browser.base + "/music")
-    expect(page).to_have_url(browser.base + "/admin/fitness")
+    expect(page).to_have_url(browser.base + "/account/usage-lock")
 
 
-def test_browser_night_warning_redirect_and_six_am_unlock(
+def test_browser_night_warning_redirect_and_five_am_unlock(
     gated, browser, monkeypatch
 ):
     create(gated, "activities", kind="strength")
@@ -631,14 +642,14 @@ def test_browser_night_warning_redirect_and_six_am_unlock(
     expect(page.locator("#admin-night-warning")).to_contain_text("čez 10 min")
     clock[0] = datetime(2026, 10, 15, 0, 0, tzinfo=fitness.LOCAL_ZONE)
     page.clock.run_for(600000)
-    expect(page).to_have_url(browser.base + "/admin/fitness")
-    expect(page.locator("#flash-container")).to_contain_text("Nočni počitek")
+    expect(page).to_have_url(browser.base + "/account/usage-lock")
+    expect(page.locator("main")).to_contain_text("Čas za počitek")
     expect(page.locator("#admin-night-warning")).to_have_count(0)
     page.reload()
     expect(page.locator("#flash-container")).not_to_contain_text(
         "Nočni počitek"
     )
-    clock[0] = datetime(2026, 10, 15, 6, 0, tzinfo=fitness.LOCAL_ZONE)
+    clock[0] = datetime(2026, 10, 15, 5, 0, tzinfo=fitness.LOCAL_ZONE)
     page.clock.set_system_time(clock[0])
     page.goto(browser.base + "/page")
     expect(page).to_have_url(browser.base + "/page")
@@ -657,8 +668,8 @@ def test_browser_first_visit_at_night_and_resume_from_sleep(gated, browser):
         datetime(2026, 10, 14, 2, 0, tzinfo=fitness.LOCAL_ZONE)
     )
     page.goto(browser.base + "/page")
-    expect(page).to_have_url(browser.base + "/admin/fitness")
-    expect(page.locator("#flash-container")).to_contain_text("Nočni počitek")
+    expect(page).to_have_url(browser.base + "/account/usage-lock")
+    expect(page.locator("main")).to_contain_text("Čas za počitek")
     page.clock.set_fixed_time(
         datetime(2026, 10, 14, 15, 25, tzinfo=fitness.LOCAL_ZONE)
     )
@@ -668,7 +679,7 @@ def test_browser_first_visit_at_night_and_resume_from_sleep(gated, browser):
         datetime(2026, 10, 15, 2, 0, tzinfo=fitness.LOCAL_ZONE)
     )
     page.evaluate("window.dispatchEvent(new Event('focus'))")
-    expect(page).to_have_url(browser.base + "/admin/fitness")
+    expect(page).to_have_url(browser.base + "/account/usage-lock")
 
 
 def test_access_warning_disappears_after_both_activity_types(gated):
@@ -736,7 +747,7 @@ def test_browser_simple_suggestions_and_access_completion(
 
     page = browser.page
     page.goto(browser.base + "/music")
-    expect(page).to_have_url(browser.base + "/admin/fitness")
+    expect(page).to_have_url(browser.base + "/health")
     expect(
         page.get_by_role("heading", name="Zdravje", exact=True)
     ).to_be_visible()
@@ -748,7 +759,7 @@ def test_browser_simple_suggestions_and_access_completion(
         page.get_by_role("button", name="Shrani aktivnost", exact=True).click()
         page.locator("#fitness-session-dialog").wait_for(state="hidden")
     expect(page.locator("#fitness-access-status")).to_contain_text(
-        "Oba pogoja za zadnjih 7 dni izpolnjena."
+        "Oba pogoja minimalne aktivnosti sta izpolnjena."
     )
     assert gated.client.get("/music").status_code == 200
 
@@ -780,9 +791,9 @@ def test_optional_measurements_and_chronological_persistence(ui):
     assert state(ui)["measurements"][0]["id"] == older["id"]
     # A separate client reads committed data from the same database.
     client = ui.app.test_client()
-    assert len(client.get("/admin/fitness/data").json["measurements"]) == 2
+    assert len(client.get("/health/data").json["measurements"]) == 2
     response = ui.client.put(
-        f"/admin/fitness/measurements/{older['id']}",
+        f"/health/measurements/{older['id']}",
         json={"timestamp": older["timestamp"], "waist_cm": 90},
     )
     assert response.status_code == 200
@@ -795,7 +806,7 @@ def test_height_indices_use_same_measurement_and_preserve_gaps(ui):
     assert state(ui)["measurements"][0]["bmi"] is None
     assert (
         ui.client.put(
-            "/admin/fitness/profile",
+            "/health/profile",
             json={
                 "height_cm": 180,
                 "aerobic_goal": 150,
@@ -808,7 +819,7 @@ def test_height_indices_use_same_measurement_and_preserve_gaps(ui):
     assert rows[0]["bmi"] == pytest.approx(80 / 1.8**2)
     assert rows[0]["waist_height_ratio"] is None
     assert rows[1]["bmi"] is None and rows[1]["waist_height_ratio"] == 0.5
-    assert ui.client.put("/admin/fitness/profile", json={}).status_code == 200
+    assert ui.client.put("/health/profile", json={}).status_code == 200
     assert state(ui)["measurements"][0]["bmi"] is None
 
 
@@ -864,13 +875,13 @@ def test_template_snapshot_and_idempotent_completion(ui):
     plan = create(ui, "plan", **{**template, "date": "2026-10-15"})
     assert (
         ui.client.put(
-            f"/admin/fitness/templates/{template['id']}",
+            f"/health/templates/{template['id']}",
             json={**template, "title": "Spremenjena predloga"},
         ).status_code
         == 200
     )
     assert state(ui)["plan"][0]["title"] == template["title"]
-    path = f"/admin/fitness/plan/{plan['id']}/complete"
+    path = f"/health/plan/{plan['id']}/complete"
     response = ui.client.post(
         path,
         json={
@@ -886,9 +897,7 @@ def test_template_snapshot_and_idempotent_completion(ui):
     assert journal["activities"][0]["duration_min"] == 45
     assert journal["plan"][0]["status"] == "completed"
     assert (
-        ui.client.delete(
-            f"/admin/fitness/activities/{activity_id}"
-        ).status_code
+        ui.client.delete(f"/health/activities/{activity_id}").status_code
         == 204
     )
     assert state(ui)["plan"][0]["status"] == "planned"
@@ -921,7 +930,7 @@ def test_template_snapshot_and_idempotent_completion(ui):
 )
 def test_reject_invalid_input_without_mutation(ui, collection, payload):
     before = state(ui)[collection]
-    response = ui.client.post(f"/admin/fitness/{collection}", json=payload)
+    response = ui.client.post(f"/health/{collection}", json=payload)
     assert response.status_code == 400 and response.json["error"]
     assert state(ui)[collection] == before
 
@@ -929,7 +938,7 @@ def test_reject_invalid_input_without_mutation(ui, collection, payload):
 def test_profile_rejects_fractional_strength_goal(ui):
     assert (
         ui.client.put(
-            "/admin/fitness/profile",
+            "/health/profile",
             json={
                 "strength_goal": 1.5,
             },
@@ -940,48 +949,42 @@ def test_profile_rejects_fractional_strength_goal(ui):
 
 def test_private_access_and_cross_account_record_isolation(ui):
     record = create(ui, "measurements", weight_kg=80)
-    response = ui.client.get("/admin/fitness/data")
+    response = ui.client.get("/health/data")
     assert response.headers["Cache-Control"] == "private, no-store"
     assert response.headers["X-Robots-Tag"] == "noindex, nofollow"
     ui.app.config["USER_ID"] = "admin-two"
     assert state(ui)["measurements"] == []
-    path = f"/admin/fitness/measurements/{record['id']}"
+    path = f"/health/measurements/{record['id']}"
     assert ui.client.delete(path).status_code == 404
     assert ui.client.put(path, json={}).status_code == 404
     ui.app.config["ADMIN"] = False
-    assert ui.client.get("/admin/fitness").status_code == 302
-    assert ui.client.get("/admin/fitness/data").status_code == 403
-    assert (
-        ui.client.post("/admin/fitness/measurements", json={}).status_code
-        == 403
-    )
+    assert ui.client.get("/health").status_code == 200
+    assert ui.client.get("/health/data").status_code == 200
+    assert ui.client.post("/health/measurements", json={}).status_code == 201
     ui.app.config["ADMIN"] = True
     with ui.client.session_transaction() as cookie:
         cookie["view_as"] = "user"
-    assert ui.client.get("/admin/fitness/data").status_code == 403
+    assert ui.client.get("/health/data").status_code == 200
     ui.app.config["AUTHENTICATED"] = False
-    assert ui.client.get("/admin/fitness/data").status_code == 401
+    assert ui.client.get("/health/data").status_code == 401
 
 
 def test_csrf_and_page_rendering(ui):
-    response = ui.client.get("/admin/fitness")
+    response = ui.client.get("/health")
     assert response.status_code == 200
-    assert 'href="/admin/fitness" aria-current=page' in response.text
+    assert 'href="/health" aria-current="page"' in response.text
     assert "fitness-data" in response.text
     ui.app.config["WTF_CSRF_ENABLED"] = True
-    assert (
-        ui.client.post("/admin/fitness/measurements", json={}).status_code
-        == 400
-    )
+    assert ui.client.post("/health/measurements", json={}).status_code == 400
 
 
 def test_expired_api_session_does_not_redirect_to_login_html(ui):
     ui.app.add_url_rule("/login", "login", lambda: "login form")
     ui.app.login_manager.login_view = "login"
     ui.app.config["AUTHENTICATED"] = False
-    assert ui.client.get("/admin/fitness").status_code == 302
-    assert ui.client.get("/admin/fitness/data").status_code == 401
-    response = ui.client.post("/admin/fitness/measurements", json={})
+    assert ui.client.get("/health").status_code == 302
+    assert ui.client.get("/health/data").status_code == 401
+    response = ui.client.post("/health/measurements", json={})
     assert response.status_code == 401
     assert "Location" not in response.headers
 
@@ -999,7 +1002,7 @@ def test_database_rollback_and_private_file_permissions(ui):
 
 def test_body_targets_are_optional_private_and_can_be_cleared(ui):
     response = ui.client.put(
-        "/admin/fitness/profile",
+        "/health/profile",
         json={
             "height_cm": 180,
             "target_weight_kg": "75,5",
@@ -1016,7 +1019,7 @@ def test_body_targets_are_optional_private_and_can_be_cleared(ui):
     ui.app.config["USER_ID"] = "admin-one"
     assert (
         ui.client.put(
-            "/admin/fitness/profile",
+            "/health/profile",
             json={
                 "target_weight_kg": "",
                 "target_waist_cm": None,
@@ -1040,7 +1043,7 @@ def test_invalid_body_target_does_not_replace_profile(ui, field, value):
     before = state(ui)["profile"]
     assert (
         ui.client.put(
-            "/admin/fitness/profile",
+            "/health/profile",
             json={
                 field: value,
             },
@@ -1069,7 +1072,7 @@ def test_exact_elapsed_time_and_running_pace(ui, elapsed, seconds):
     assert saved["pace_seconds_per_km"] == seconds / 5
     assert saved["average_speed_kmh"] == pytest.approx(5 * 3600 / seconds)
     edited = ui.client.put(
-        f"/admin/fitness/activities/{entry['id']}",
+        f"/health/activities/{entry['id']}",
         json={
             "kind": "cycling",
             "distance_km": 25,
@@ -1101,7 +1104,7 @@ def test_exact_elapsed_time_and_running_pace(ui, elapsed, seconds):
 )
 def test_invalid_workout_fields_reject_without_mutation(ui, payload):
     response = ui.client.post(
-        "/admin/fitness/activities",
+        "/health/activities",
         json={
             "kind": "cycling",
             **payload,
@@ -1181,7 +1184,7 @@ def test_suggested_workout_copy_preserves_form_advice_and_actual_overrides(ui):
         assert plan[key] == suggestion[key]
     assert (
         ui.client.put(
-            f"/admin/fitness/templates/{template['id']}",
+            f"/health/templates/{template['id']}",
             json={**template, "advice": "Spremenjeno"},
         ).status_code
         == 200
@@ -1189,7 +1192,7 @@ def test_suggested_workout_copy_preserves_form_advice_and_actual_overrides(ui):
     assert state(ui)["plan"][0]["advice"] == suggestion["advice"]
     assert (
         ui.client.post(
-            f"/admin/fitness/plan/{plan['id']}/complete",
+            f"/health/plan/{plan['id']}/complete",
             json={
                 "elapsed_time": "40:15",
                 "distance_km": 20,
@@ -1240,8 +1243,8 @@ def browser(ui):
 
 def test_browser_measurements_graphs_and_mobile_layout(ui, browser):
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
-    page.get_by_role("button", name="Nova meritev", exact=True).click()
+    page.goto(browser.base + "/health")
+    page.get_by_role("button", name="Nova meritev teže", exact=True).click()
     today = page.locator("#measurement-date").input_value()
     assert page.locator("#measurement-time").input_value() != ""
     past = (
@@ -1294,13 +1297,13 @@ def test_browser_recency_colors_and_latest_activity(ui, browser):
         weight_kg=80,
     )
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     recency = page.locator("#fitness-recency .fitness-recency-item")
     assert recency.nth(0).get_attribute("data-status") == "yellow"
     assert recency.nth(0).locator("strong").text_content() == "4 dni"
-    assert recency.nth(1).get_attribute("data-status") == "orange"
+    assert recency.nth(1).get_attribute("data-status") == "red"
     assert recency.nth(1).locator("strong").text_content() == "7 dni"
-    assert recency.nth(2).get_attribute("data-status") == "red"
+    assert recency.nth(2).get_attribute("data-status") == "yellow"
     assert recency.nth(2).locator("strong").text_content() == "15 dni"
 
     create(ui, "activities", kind="running", timestamp="2026-10-11T12:00")
@@ -1331,7 +1334,7 @@ def test_browser_goals_use_rolling_seven_days_and_persist(ui, browser):
             intensity="vigorous",
         )
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     page.get_by_role("button", name="Cilji in višina", exact=True).click()
     page.locator("#fitness-aerobic-goal").fill("60")
     page.locator("#fitness-strength-goal").fill("3")
@@ -1352,7 +1355,7 @@ def test_browser_goals_use_rolling_seven_days_and_persist(ui, browser):
         ".includes('75 / 60 min')"
     )
     assert bars.nth(0).get_attribute("value") == "60"
-    ui.client.delete(f"/admin/fitness/activities/{extra['id']}")
+    ui.client.delete(f"/health/activities/{extra['id']}")
     page.reload()
     assert "35 / 60 min" in page.locator("#fitness-progress").text_content()
     page.get_by_role("tab", name="Nastavitve").click()
@@ -1363,12 +1366,12 @@ def test_browser_goals_use_rolling_seven_days_and_persist(ui, browser):
 def test_browser_activity_failure_preserves_draft(ui, browser):
     create(ui, "activities", kind="running", description="Stara opomba")
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     page.get_by_role("tab", name="Dnevnik aktivnosti").click()
     page.locator("#fitness-activities [data-edit]").click()
     page.locator("#session-description").fill("Ohranjen osnutek")
     page.route(
-        "**/admin/fitness/activities/*",
+        "**/health/activities/*",
         lambda route: route.fulfill(
             status=503,
             content_type="application/json",
@@ -1381,7 +1384,7 @@ def test_browser_activity_failure_preserves_draft(ui, browser):
         page.locator("#session-description").input_value()
         == "Ohranjen osnutek"
     )
-    page.unroute("**/admin/fitness/activities/*")
+    page.unroute("**/health/activities/*")
     page.get_by_role("button", name="Shrani aktivnost", exact=True).click()
     page.locator("#fitness-session-dialog").wait_for(state="hidden")
     assert state(ui)["activities"][0]["description"] == "Ohranjen osnutek"
@@ -1401,7 +1404,7 @@ def test_browser_simple_activity_edit_delete_preserves_legacy_fields(
         distance_km=10,
     )
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     page.get_by_role("tab", name="Dnevnik aktivnosti").click()
     page.locator("#fitness-activities [data-edit]").click()
     assert page.locator("#session-style").count() == 0
@@ -1421,9 +1424,10 @@ def test_browser_simple_activity_edit_delete_preserves_legacy_fields(
 
 def test_browser_graphs_with_data_and_unknown_conditions(ui, browser):
     ui.client.put(
-        "/admin/fitness/profile",
+        "/health/profile",
         json={
             "height_cm": 180,
+            "birth_month": "1990-04",
             "target_weight_kg": 70,
             "target_waist_cm": 80,
         },
@@ -1444,7 +1448,7 @@ def test_browser_graphs_with_data_and_unknown_conditions(ui, browser):
         ui, "activities", kind="running", duration_min=30, intensity="vigorous"
     )
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     assert page.locator("#chart-weight circle").count() == 4
     assert page.locator("#chart-ratio circle").count() == 4
     assert page.locator("#chart-weight polyline").count() == 2
@@ -1486,6 +1490,8 @@ def test_browser_graphs_with_data_and_unknown_conditions(ui, browser):
 
 
 def test_browser_reminds_to_weigh_after_a_week(ui, browser):
+    from playwright.sync_api import expect
+
     create(
         ui,
         "measurements",
@@ -1493,7 +1499,7 @@ def test_browser_reminds_to_weigh_after_a_week(ui, browser):
         weight_kg=80,
     )
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     reminder = page.locator("#fitness-weigh-reminder")
     assert reminder.is_visible()
     assert "8 dni" in reminder.text_content()
@@ -1505,7 +1511,7 @@ def test_browser_reminds_to_weigh_after_a_week(ui, browser):
         weight_kg=79.5,
     )
     page.locator("#fitness-refresh").click()
-    assert reminder.is_hidden()
+    expect(reminder).not_to_be_visible()
 
 
 def test_browser_conditioning_scatter_charts_and_precise_time(ui, browser):
@@ -1528,7 +1534,7 @@ def test_browser_conditioning_scatter_charts_and_precise_time(ui, browser):
         )
         create(ui, "activities", kind=kind, distance_km=5)
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     for kind in ("cycling", "running"):
         chart = page.locator(f"#chart-{kind}-fitness")
         assert chart.locator("circle").count() == 3
@@ -1565,13 +1571,13 @@ def test_browser_distance_totals_and_precise_cycling(ui, browser):
             elapsed_time=elapsed,
         )
     page = browser.page
-    page.goto(browser.base + "/admin/fitness")
+    page.goto(browser.base + "/health")
     page.get_by_role("tab", name="Dnevnik aktivnosti").click()
     summary = page.locator("#fitness-distance-summary").text_content()
     assert "17 km" in summary
     assert "1:45:00" in summary
     assert "5:40 min/km" in summary
-    page.get_by_role("button", name="Zabeleži aktivnost", exact=True).click()
+    page.get_by_role("button", name="Dodaj aktivnost", exact=True).click()
     page.locator("#session-kind").select_option("cycling")
     page.locator("#session-distance").fill("30")
     page.locator("#session-elapsed").fill("1:02:30")
@@ -1633,10 +1639,10 @@ def test_template_edit_updates_pending_plan_and_schedule(ui):
         duration_min=20,
     )
     assert "template_id" not in unknown
-    assert ui.client.get("/admin/fitness/data").status_code == 200
+    assert ui.client.get("/health/data").status_code == 200
 
     response = ui.client.put(
-        f"/admin/fitness/templates/{tid}",
+        f"/health/templates/{tid}",
         json={"kind": "running", "title": "Tek", "duration_min": 45},
     )
     assert response.status_code == 200
@@ -1654,7 +1660,7 @@ def test_template_edit_updates_pending_plan_and_schedule(ui):
 
     # Editing a linked plan item keeps the link to its template.
     edited = ui.client.put(
-        f"/admin/fitness/plan/{pending['id']}",
+        f"/health/plan/{pending['id']}",
         json={"kind": "running", "date": "2026-10-15", "duration_min": 30},
     )
     assert edited.json["entry"]["template_id"] == tid

@@ -56,7 +56,7 @@
         const node = form.querySelector("[data-form-error]"); node.textContent = text; node.hidden = !text; node.dataset.kind = "error";
     }
     async function api(path, method = "GET", payload) {
-        const response = await fetch(`/admin/fitness${path}`, {
+        const response = await fetch(`/health${path}`, {
             method, cache: "no-store", headers: { "Content-Type": "application/json", "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content },
             ...(payload !== undefined ? { body: JSON.stringify(payload) } : {})
         });
@@ -75,7 +75,7 @@
     }
     function sessionMeta(row) {
         const detail = performance(row, "activities");
-        return `${sessionSeconds(row) == null ? "čas neznan" : clock(sessionSeconds(row))}${row.distance_km != null ? ` · ${fmt(row.distance_km, 3)} km` : ""}${detail ? ` · ${escape(detail)}` : ""}`;
+        return `${sessionSeconds(row) == null ? "čas neznan" : clock(sessionSeconds(row))}${row.distance_km != null ? ` · ${fmt(row.distance_km, 3)} km` : ""}${detail ? ` · ${escape(detail)}` : ""}${row.load_kg != null ? ` · uteži ${fmt(row.load_kg)} kg` : ""}`;
     }
     function card(row, collection) {
         return `<article class="fitness-card fitness-activity-row" data-entry-id="${escape(row.id)}"><time datetime="${escape(row.timestamp)}">${escape(timestampLabel(row.timestamp))}</time><h3 title="${escape(row.title)}">${kindIcon(row.kind)} ${escape(row.title)}</h3><small class="fitness-activity-meta">${sessionMeta(row)}</small><span class="fitness-activity-note" title="${escape(row.description)}">${escape(row.description) || "—"}</span>${actions(collection, row)}</article>`;
@@ -92,20 +92,26 @@
             ["Vaje za moč ali kardio", latestActivity(["strength", "cardio"])],
             ["Meritev teže", lastMeasurement("weight_kg")]
         ];
-        el("fitness-recency").innerHTML = items.map(([label, row]) => {
+        el("fitness-recency").innerHTML = items.map(([label, row], index) => {
             if (!row) return `<div class="admin-stat fitness-recency-item" data-status="empty"><span>${label}</span><strong>Ni podatkov</strong><small class="fitness-caption">Dodaj prvi zapis</small></div>`;
             const days = Math.max(0, Math.round((dayDate(state.today) - dayDate(localDateTime(row.timestamp).date)) / 86400000));
-            const status = days < 4 ? "green" : days < 7 ? "yellow" : days <= 14 ? "orange" : "red";
+            const rule = state.activity_recency[index];
+            const status = index < 2 ? rule.status : state.weighing_status.red ? "red" : state.weighing_status.orange ? "orange" : days >= 14 ? "yellow" : "green";
+            const requirement = index < 2 ? ` · ${rule.count}/${rule.minimum} v ${rule.period_days} dneh` : "";
             const elapsed = days === 0 ? "Danes" : days === 1 ? "1 dan" : `${days} dni`;
-            return `<div class="admin-stat fitness-recency-item" data-status="${status}"><span>${label}</span><strong>${elapsed}</strong><small class="fitness-caption">${escape(timestampLabel(row.timestamp))}</small></div>`;
+            return `<div class="admin-stat fitness-recency-item" data-status="${status}"><span>${label}</span><strong>${elapsed}</strong><small class="fitness-caption">${escape(timestampLabel(row.timestamp))}${requirement}</small></div>`;
         }).join("");
     }
     function renderSummary() {
         const weight = lastMeasurement("weight_kg"), waist = lastMeasurement("waist_cm");
-        const bmiInfo = weight?.bmi == null
+        const bmiInfo = !state.reference_ranges.adult
+            ? "ITM = teža / višina². Za mlajše od 20 let so potrebne krivulje glede na starost in spol. Brez znane starosti odraslih razponov ne razlagamo."
+            : weight?.bmi == null
             ? "ITM = teža / višina². Za odrasle je splošni referenčni razpon 18,5–24,9. ITM ne razlikuje mišic od maščobe in ni diagnoza. Vnesi višino za izračun."
             : `ITM ${fmt(weight.bmi)}: ${weight.bmi < 18.5 ? "pod običajnim razponom" : weight.bmi < 25 ? "v običajnem razponu" : weight.bmi < 30 ? "povišan" : "visok"}. Splošni referenčni razpon za odrasle je 18,5–24,9; ITM ne razlikuje mišic od maščobe in ni diagnoza.`;
-        const ratioInfo = waist?.waist_height_ratio == null
+        const ratioInfo = !state.reference_ranges.adult
+            ? "Brez odrasle starosti razmerja ne uporabljamo za osebna priporočila."
+            : waist?.waist_height_ratio == null
             ? "Razmerje pas / višina izračunamo iz iste meritve pasu in vnesene višine. Orientacija je namenjena odraslim z ITM pod 35."
             : weight?.bmi == null || weight.bmi >= 35
                 ? "Razmerje pas / višina je izračunano, vendar ga brez ITM pod 35 ne razvrščamo."
@@ -146,8 +152,23 @@
         if (!rows.length) { el("fitness-measurements").innerHTML = '<p class="admin-empty">Meritev še ni. Dodaj težo, pas ali opombo.</p>'; return; }
         el("fitness-measurements").innerHTML = `<table class="table"><thead><tr>${["Datum in ura", "Teža (kg)", "Pas (cm)", "ITM", "Pas/višina", "Na tešče", "Zjutraj", "Po veliki potrebi", "Opomba", "Dejanja"].map(label => `<th scope="col">${label}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr data-entry-id="${escape(row.id)}"><td class="fitness-value">${escape(timestampLabel(row.timestamp))}</td><td>${fmt(row.weight_kg)}</td><td>${fmt(row.waist_cm)}</td><td>${fmt(row.bmi)}</td><td>${fmt(row.waist_height_ratio, 3)}</td><td>${boolLabel(row.fasting)}</td><td>${boolLabel(row.morning)}</td><td>${boolLabel(row.after_bowel)}</td><td style="min-width:140px;white-space:pre-wrap;overflow-wrap:anywhere">${escape(row.notes)}</td><td>${actions("measurements", row)}</td></tr>`).join("")}</tbody></table>`;
     }
+    function adviceVideos(kind) {
+        const advice = state.general_advice[kind];
+        const urls = Array.isArray(advice.url) ? advice.url : advice.url ? [advice.url] : [];
+        return urls.map((value, index) => {
+            let url;
+            try { url = new URL(value); } catch (_error) { return ""; }
+            if (!["https:", "http:"].includes(url.protocol)) return "";
+            const youtube = ["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname);
+            const id = url.hostname === "youtu.be" ? url.pathname.slice(1) : youtube ? url.searchParams.get("v") || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] : null;
+            if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) {
+                return `<div class="fitness-video"><button type="button" class="fitness-video-load btn btn-outline-secondary" data-health-video="${id}" data-video-title="${escape(kinds[kind])} · video ${index + 1}">Predvajaj video ${index + 1} · YouTube</button><small>Video se naloži s strani YouTube šele ob kliku.</small></div>`;
+            }
+            return `<a href="${escape(url.href)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Opis in navodila ↗</a>`;
+        }).join("");
+    }
     function renderSuggestions() {
-        el("fitness-suggestions").innerHTML = state.suggestions.map(row => `<button type="button" class="fitness-card fitness-suggestion" data-use-suggestion="${escape(row.id)}">${kindIcon(row.kind)}<strong>${escape(row.title)}</strong><small>Zabeleži aktivnost</small></button>`).join("");
+        el("fitness-suggestions").innerHTML = state.suggestions.map(row => `<article class="fitness-kind-guide"><button type="button" class="fitness-card fitness-suggestion" data-use-suggestion="${escape(row.id)}">${kindIcon(row.kind)}<strong>${escape(row.title)}</strong><small>Zabeleži aktivnost</small></button><p>${escape(state.general_advice[row.kind].description)}</p>${adviceVideos(row.kind)}</article>`).join("");
     }
     function renderDistanceSummary() {
         const period = el("fitness-distance-period").value;
@@ -167,11 +188,12 @@
     function renderAccess() {
         const progress = state.plan_progress;
         const weighing = state.weighing_status;
-        el("fitness-access-status").textContent = progress.allowed ? "Oba pogoja za zadnjih 7 dni izpolnjena." : "Za odklep v zadnjih 7 dneh zabeleži vsaj en tek ali kolesarjenje in vsaj eno kardio vadbo ali vadbo za moč.";
-        el("fitness-plan-progress").innerHTML = `<span>${progress.recent_endurance ? "✓" : "○"} Tek ali kolesarjenje</span><span>${progress.recent_cardio_or_strength ? "✓" : "○"} Kardio ali moč</span>`;
+        el("fitness-access-status").textContent = !state.profile.enforce_activity && !state.activity_required ? "Samo spremljanje: neopravljene aktivnosti ne zaklenejo vsebin." : progress.allowed ? "Oba pogoja minimalne aktivnosti sta izpolnjena." : "Za odklep izpolni spodnja minimuma aktivnosti.";
+        el("fitness-plan-progress").innerHTML = `<span>${progress.recent_endurance >= progress.endurance_count ? "✓" : "○"} Tek ali kolesarjenje: ${progress.recent_endurance}/${progress.endurance_count} v ${progress.endurance_days} dneh</span><span>${progress.recent_cardio_or_strength >= progress.strength_count ? "✓" : "○"} Kardio ali moč: ${progress.recent_cardio_or_strength}/${progress.strength_count} v ${progress.strength_days} dneh</span>`;
         const node = el("fitness-access-suggestions");
-        node.hidden = !weighing.locked;
-        node.innerHTML = weighing.locked ? '<p>Za odklep zabeleži novo meritev teže.</p><button type="button" class="btn btn-primary mb-3" data-new="measurements">Zabeleži tehtanje</button>' : "";
+        const needsWeighing = weighing.locked && (state.profile.enforce_activity || state.activity_required);
+        node.hidden = !needsWeighing;
+        node.innerHTML = needsWeighing ? '<p>Za odklep zabeleži novo meritev teže.</p><button type="button" class="btn btn-primary mb-3" data-new="measurements">Zabeleži tehtanje</button>' : "";
         const recent = state.activities.filter(row => {
             const date = localDateTime(row.timestamp).date;
             return date >= progress.recent_start && date <= progress.recent_end;
@@ -292,8 +314,8 @@
     function renderCharts() {
         fitnessChart("cycling"); fitnessChart("running");
         const targetGuide = (value, unit) => value == null ? [] : [{ value, label: `Cilj ${fmt(value)} ${unit}`, color: "#a364ae" }];
-        lineChart("chart-weight", "weight_kg", "Graf telesne teže", 1, targetGuide(state.profile.target_weight_kg, "kg"));
-        lineChart("chart-waist", "waist_cm", "Graf obsega pasu", 1, targetGuide(state.profile.target_waist_cm, "cm"));
+        lineChart("chart-weight", "weight_kg", "Graf telesne teže", 1, [...targetGuide(state.profile.target_weight_kg, "kg"), ...[state.profile.min_weight_kg, state.profile.max_weight_kg].filter(value => value != null).map(value => ({value, label: `Želena meja ${fmt(value)} kg`, color: "#728bc1"}))]);
+        lineChart("chart-waist", "waist_cm", "Graf obsega pasu", 1, [...targetGuide(state.profile.target_waist_cm, "cm"), ...[state.profile.min_waist_cm, state.profile.max_waist_cm].filter(value => value != null).map(value => ({value, label: `Želena meja ${fmt(value)} cm`, color: "#728bc1"}))]);
         lineChart("chart-bmi", "bmi", "Graf ITM");
         lineChart("chart-ratio", "waist_height_ratio", "Graf razmerja pas/višina", 2, [0.5, 0.6]);
         const weekly = state.weekly, width = 960, height = 265, left = 50, top = 20, baseline = 220;
@@ -321,10 +343,41 @@
         };
         el("fitness-weekly-table").innerHTML = `<table class="table"><thead><tr>${["Teden od", "Minute skupaj", "Tek (km)", "Kolo (km)", "Dnevi za moč"].map(label => `<th scope="col">${label}</th>`).join("")}</tr></thead><tbody>${[...weekly].reverse().map(week => `<tr><td>${dateLabel(week.date)}</td><td>${fmt(week.minutes)}</td><td>${weeklyDistance(week, "running")}</td><td>${weeklyDistance(week, "cycling")}</td>${[week.recorded_strength_days].map(value => `<td>${fmt(value)}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="form-text">»+ ?«: del razdalj ni znan. »—«: pri zabeleženih izvedbah ni znana nobena razdalja.</p>`;
     }
+    function renderReference(preview = false) {
+        const profile = preview ? { ...state.profile, ...serialize(el("fitness-profile")) } : state.profile;
+        let reference = state.reference_ranges;
+        if (preview) {
+            const birth = profile.birth_month || "";
+            const validBirth = /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(birth) && birth >= "1900-01" && birth <= state.today.slice(0, 7);
+            const months = validBirth ? (Number(state.today.slice(0, 4)) - Number(birth.slice(0, 4))) * 12 + Number(state.today.slice(5, 7)) - Number(birth.slice(5, 7)) : null;
+            const height = Number(profile.height_cm);
+            const adult = months !== null && months >= 240;
+            const usable = adult && height >= 50 && height <= 260;
+            const round = value => Math.round(value * 10) / 10;
+            reference = {
+                age_years: months === null ? null : Math.floor(months / 12), adult,
+                bmi_bands: usable ? state.reference_ranges.bmi_rules.map(([label, low, high]) => ({label, bmi_low: low, bmi_high: high, low_kg: round(low * (height / 100) ** 2), high_kg: round(high * (height / 100) ** 2)})) : [],
+                waist_bands: usable ? state.reference_ranges.waist_rules.map(([label, low, high]) => ({label, low_cm: round(low * height), high_cm: round(high * height)})) : [],
+                waist_limit_cm: round(height * .5),
+            };
+        }
+        const node = el("fitness-reference");
+        const age = reference.age_years;
+        const source = '<a href="https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">CDC: ITM</a> · <a href="https://www.nice.org.uk/guidance/ng246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">NICE: pas/višina</a>';
+        if (!reference.adult || !reference.bmi_bands.length) {
+            node.innerHTML = `<h3>Orientacija za izbiro ciljev</h3><p>${age == null ? "Vnesi mesec rojstva in višino za referenčne razpone." : age < 20 ? "Pri mlajših od 20 let se ITM razlaga s krivuljami glede na starost in spol. Odraslih razponov ne uporabljamo za določanje ciljne teže." : "Vnesi višino za pretvorbo ITM v kilograme."}</p>${age !== null && age < 20 ? '<p><a href="https://www.cdc.gov/bmi/child-teen-calculator/index.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">CDC: krivulje za otroke in mladostnike</a></p>' : ''}<p>${source}</p>`;
+            return;
+        }
+        const bands = reference.bmi_bands;
+        const latestWeight = lastMeasurement("weight_kg")?.weight_kg;
+        const currentBmi = latestWeight == null ? null : latestWeight / (Number(profile.height_cm) / 100) ** 2;
+        const waistBands = currentBmi >= 35 ? [] : reference.waist_bands;
+        node.innerHTML = `<h3>ITM pri višini ${fmt(profile.height_cm)} cm · starost približno ${age} let</h3><p>ITM je pri odraslih neodvisen od spola. Spodnji razponi so presejalna orientacija, ne osebni cilji.</p><div class="fitness-reference-bands" role="img" aria-label="Referenčni razponi ITM v kilogramih">${bands.map((band, index) => `<div data-band="${index}"><strong>${escape(band.label)}</strong><span>${fmt(band.low_kg)}–${fmt(band.high_kg)} kg</span><small>ITM ${fmt(band.bmi_low)}–${fmt(band.bmi_high)}</small></div>`).join("")}</div><p>Običajni referenčni razpon: od ${fmt(bands[1].low_kg)} kg do manj kot ${fmt(bands[1].high_kg)} kg. Zunanji razponi se nadaljujejo tudi pod ITM 16 in nad 40. ITM ne razlikuje mišic od maščobe.${age >= 65 ? " Pri starosti 65 let in več se ITM razlaga previdno; cilj prilagodi s strokovnjakom." : ""}</p><h3>Obseg pasu glede na višino</h3><div class="fitness-reference-bands">${waistBands.map((band, index) => `<div data-band="${index + 1}"><strong>${escape(band.label)}</strong><span>${fmt(band.low_cm)}–${fmt(band.high_cm)} cm</span></div>`).join("")}</div><p>Splošna orientacija za odrasle z ITM pod 35 je pas manjši od ${fmt(reference.waist_limit_cm)} cm (polovica višine), ne glede na spol. Pri ITM 35 ali več razmerja ne uporabljamo za razvrščanje tveganja. V nosečnosti ti razponi niso primerni za izbiro ciljev.</p><p>${source}</p>`;
+    }
     function render() {
-        renderAccess(); renderSummary(); renderRecency(); renderMeasurements(); renderCharts(); renderSuggestions(); renderDistanceSummary();
+        renderAccess(); renderSummary(); renderRecency(); renderReference(); renderMeasurements(); renderCharts(); renderSuggestions(); renderDistanceSummary();
         el("fitness-activities").innerHTML = [...state.activities].reverse().map(row => card(row, "activities")).join("") || '<p class="admin-empty">Izvedenih aktivnosti še ni. Dodaj prvo aktivnost.</p>';
-        if (!profileDirty) Object.entries(state.profile).forEach(([name, value]) => { const input = el("fitness-profile").elements.namedItem(name); if (input) input.value = value ?? ""; });
+        if (!profileDirty) Object.entries(state.profile).forEach(([name, value]) => { const input = el("fitness-profile").elements.namedItem(name); if (input) input.value = value == null ? "" : String(value); });
     }
     function selectTab(key, focus = false) {
         document.querySelectorAll("[data-tab]").forEach(button => {
@@ -406,12 +459,26 @@
         delete payload.duration_seconds;
         save(form, `/activities${context.id ? `/${context.id}` : ""}`, context.id ? "PUT" : "POST", payload, el("fitness-session-dialog"));
     });
-    el("fitness-profile").addEventListener("input", () => { profileDirty = true; });
-    el("fitness-profile").addEventListener("submit", event => { event.preventDefault(); save(event.currentTarget, "/profile", "PUT", { ...state.profile, ...serialize(event.currentTarget) }); });
+    el("fitness-profile").addEventListener("input", event => {
+        profileDirty = true;
+        if (["height_cm", "sex", "birth_month"].includes(event.target.name)) renderReference(true);
+    });
+    el("fitness-profile").addEventListener("submit", event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const payload = { ...state.profile, ...serialize(form) };
+        payload.enforce_activity = state.activity_required || form.elements.enforce_activity.value === "true";
+        save(form, "/profile", "PUT", payload);
+    });
     function updateSessionFields() {
         const usesDistance = ["cycling", "running"].includes(el("session-kind").value);
         el("session-distance-field").hidden = !usesDistance;
         el("session-distance").disabled = !usesDistance;
+        const strength = el("session-kind").value === "strength";
+        el("session-load-field").hidden = !strength;
+        el("session-load").disabled = !strength;
+        const advice = state.general_advice[el("session-kind").value];
+        el("session-kind-description").innerHTML = advice ? `<p>${escape(advice.description)}</p>${adviceVideos(el("session-kind").value)}` : "";
     }
     function updatePerformance() {
         const elapsed = el("session-elapsed").value;
@@ -420,6 +487,7 @@
         const value = performance({ kind: el("session-kind").value, duration_seconds: seconds, distance_km: Number(el("session-distance").value) }, "activities");
         el("session-performance").textContent = value; el("session-performance").hidden = !value;
     }
+    el("fitness-session-dialog").addEventListener("close", updateSessionFields);
     el("session-kind").addEventListener("change", () => { updateSessionFields(); updatePerformance(); });
     el("session-duration").addEventListener("input", event => { const value = event.target.value; el("session-elapsed").value = value !== "" && Number(value) > 0 && Number(value) <= 1440 ? clock(Number(value) * 60) : ""; updatePerformance(); });
     el("session-elapsed").addEventListener("input", event => { const seconds = parseClock(event.target.value); el("session-duration").value = seconds == null ? "" : String(seconds / 60); updatePerformance(); });
@@ -429,6 +497,18 @@
     ["fasting", "morning", "after_bowel"].forEach(name => el(`measurement-${name}`).addEventListener("change", syncStandard));
     document.querySelector(".admin-page").addEventListener("click", event => {
         const button = event.target.closest("button"); if (!button) return;
+        if (button.dataset.healthVideo) {
+            const frame = document.createElement("iframe");
+            frame.src = `https://www.youtube-nocookie.com/embed/${button.dataset.healthVideo}?rel=0`;
+            frame.title = button.dataset.videoTitle;
+            // YouTube requires a referrer; send the site origin, never the health URL.
+            frame.referrerPolicy = "origin";
+            frame.allow = "encrypted-media; picture-in-picture; fullscreen";
+            frame.allowFullscreen = true;
+            frame.loading = "lazy";
+            button.replaceWith(frame);
+            return;
+        }
         if (button.hasAttribute("data-close")) { if (!button.closest("dialog").querySelector('[data-saving="true"]')) button.closest("dialog").close(); }
         if (button.dataset.new) button.dataset.new === "measurements" ? openMeasurement() : openSession(button.dataset.new);
         if (button.dataset.edit) {

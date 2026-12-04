@@ -151,6 +151,9 @@ def load_user(user_id):
 app.register_blueprint(auth_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(fitness_bp)
+app.register_blueprint(
+    fitness_bp, name="legacy_fitness", url_prefix="/admin/fitness"
+)
 app.register_blueprint(blog_bp)
 app.register_blueprint(movies_bp)
 app.register_blueprint(memes_bp)

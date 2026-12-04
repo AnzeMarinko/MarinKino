@@ -1,0 +1,10 @@
+{% extends "auth_base.html" %}
+{% set pagetitle = "Nočni počitek" %}
+{% block heading %}Čas za počitek{% endblock %}
+{% block intro %}Vsebine so zaklenjene po tvojem urniku. Blog in uporabniške nastavitve ostanejo dostopni.{% endblock %}
+{% block form_title %}Omejitev uporabe strani{% endblock %}
+{% block auth_content %}
+<p>Zaklep: {{ usage_lock.start }}–{{ usage_lock.end }} po lokalni uri naprave.</p>
+<a class="auth-primary" href="/blog">Odpri blog</a>
+<a class="auth-back" href="/account/settings">Spremeni uporabniške nastavitve</a>
+{% endblock %}

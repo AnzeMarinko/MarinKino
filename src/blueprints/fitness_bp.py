@@ -1,4 +1,4 @@
-"""Admin-only personal fitness journal endpoints."""
+"""Private account-owned health journal endpoints."""
 
 import json
 import sqlite3
@@ -36,30 +36,25 @@ from fitness import (
     validate_profile,
     week_start,
 )
-from fitness_access import NIGHT_WARNING, access_cache, remember_progress
-from utils import is_current_admin_view
+from fitness_access import access_cache, remember_progress
+from usage_lock import lock_warning, usage_preferences
 
-fitness_bp = Blueprint("fitness", __name__, url_prefix="/admin/fitness")
+fitness_bp = Blueprint("fitness", __name__, url_prefix="/health")
 
 
 @fitness_bp.before_request
-def require_admin():
+def require_account():
     if not current_user.is_authenticated:
-        if request.path.rstrip("/") == "/admin/fitness":
+        if request.path.rstrip("/") in {"/health", "/admin/fitness"}:
             return None
         abort(401)
-    if request.endpoint == "fitness.night_lock" and current_user.is_admin:
-        return None
-    if not is_current_admin_view(current_user):
-        if request.path.rstrip("/") == "/admin/fitness":
-            return redirect(url_for("home"))
-        abort(403)
 
 
 @fitness_bp.after_request
 def private_response(response):
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
     if (
         request.method in ("POST", "PUT", "DELETE")
         and response.status_code < 400
@@ -98,17 +93,24 @@ def body():
 def panel():
     with storage() as connection:
         state = read_state(connection, current_user.get_id())
+    state["activity_required"] = current_user.is_admin
+    if current_user.is_admin:
+        state["profile"]["enforce_activity"] = True
     remember_progress(state["plan_progress"], state["measurements"])
     return render_template(
-        "admin_fitness.html", pagetitle="Zdravje · MarinKino", fitness=state
+        "admin_fitness.html",
+        pagetitle="Zdravje · MarinKino",
+        fitness=state,
+        activity_required=current_user.is_admin,
     )
 
 
 @fitness_bp.get("/night-lock")
 def night_lock():
     session.pop("view_as", None)
-    if ("warning", NIGHT_WARNING) not in session.get("_flashes", []):
-        flash(NIGHT_WARNING, "warning")
+    warning = lock_warning(usage_preferences(current_user))
+    if ("warning", warning) not in session.get("_flashes", []):
+        flash(warning, "warning")
     return redirect(url_for("fitness.panel"))
 
 
@@ -120,13 +122,16 @@ def data():
     )
     with storage() as connection:
         state = read_state(connection, current_user.get_id(), start)
+    state["activity_required"] = current_user.is_admin
+    if current_user.is_admin:
+        state["profile"]["enforce_activity"] = True
     remember_progress(state["plan_progress"], state["measurements"])
     return jsonify(state)
 
 
 @fitness_bp.put("/profile")
 def profile():
-    payload = validate_profile(body())
+    payload = validate_profile(body(), is_admin=current_user.is_admin)
     with storage() as connection:
         user_id = current_user.get_id()
         read_state(connection, user_id)

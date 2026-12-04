@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/movies_ui.css') }}">
 <main class="container movie-view">
 <header class="movie-view-heading"><a href="/movies">← Nazaj na filme</a><h1>{{ movie.title }} <small>{{ movie.year }}</small></h1><p>{{ movie.original_title }}</p></header>
-{% if current_user.is_authenticated and current_user.is_admin %}
+{% if current_user.is_authenticated %}
 <div id="admin-movie-duration-warning" class="alert alert-warning" role="alert" hidden></div>
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" id="admin-movie-timing" type="application/json">{{ {'collection': is_collection, 'duration_min': (movie.runtimes_by_files|default({})).get(video_file|default('', true)|replace('.mp4', ''), movie.runtimes|float), 'resume_seconds': movie.last_play_time|default(0)}|tojson }}</script>
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer src="{{ url_for('static', filename='js/admin_movie_clock.js') }}"></script>

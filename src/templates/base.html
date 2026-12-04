@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   {% include "partials/admin_night_theme.html" %}
-  {% if not is_for_mail and current_user.is_authenticated and current_user.is_admin %}
+  {% if not is_for_mail and current_user.is_authenticated %}
+  {% set lock = usage_lock|default({'enabled': current_user.is_admin|default(false), 'start': '00:00', 'end': '05:00'}) %}
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" id="usage-lock-config" type="application/json">{{ lock|tojson }}</script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/usage_schedule.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/usage_lock.css') }}">
   <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/admin_access_clock.js') }}"></script>
   {% endif %}
   {% if not is_for_mail %}
@@ -28,7 +32,7 @@
 
 {% if not is_for_mail %}
   <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer src="{{ url_for('static', filename='js/form_feedback.js') }}"></script>
-  {% include "partials/fingerprint.html" %}
+  {% if request.blueprint not in ['fitness', 'legacy_fitness'] %}{% include "partials/fingerprint.html" %}{% endif %}
 {% endif %}
 
 </body>

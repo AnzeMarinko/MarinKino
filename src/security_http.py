@@ -123,6 +123,13 @@ def add_headers(response, production=False):
         and current_user.is_admin
         and response.status_code == 200
     )
+    health_video_frames = (
+        " https://www.youtube-nocookie.com"
+        if request.endpoint in {"fitness.panel", "legacy_fitness.panel"}
+        and current_user.is_authenticated
+        and response.status_code == 200
+        else ""
+    )
     chart_assets = " https://www.bullionvault.com" if chart_page else ""
     chart_data = (
         " https://chart-data.bullionvault.com"
@@ -145,7 +152,8 @@ def add_headers(response, production=False):
             "img-src 'self' data: blob: https:; "
             "font-src 'self' data:; connect-src 'self' "
             f"https://challenges.cloudflare.com{chart_data}; "
-            "frame-src https://challenges.cloudflare.com; "
+            "frame-src https://challenges.cloudflare.com"
+            f"{health_video_frames}; "
             "worker-src 'self' blob:; media-src 'self' blob:"
         ),
     }.items():
@@ -161,6 +169,8 @@ def add_headers(response, production=False):
 
 def record_response(response, redis):
     """Keep bounded route counters without visitor IPs or geolocation."""
+    if request.blueprint in {"fitness", "legacy_fitness"}:
+        return response
     if request.endpoint in {"static", "healthz", "csrf_token"}:
         return response
     if (

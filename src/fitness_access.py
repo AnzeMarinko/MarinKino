@@ -1,4 +1,4 @@
-"""One cached fitness decision per admin; no journal reads on cache hits."""
+"""Enforce account usage schedules and cache administrator fitness access."""
 
 import sqlite3
 from threading import RLock
@@ -20,6 +20,11 @@ from flask_login import current_user
 
 import fitness
 from fitness import DEFAULT_DATABASE, database, read_state
+from usage_lock import (
+    is_locked,
+    lock_warning,
+    usage_preferences,
+)
 
 CACHE_SECONDS = 15 * 60
 ESSENTIAL_ENDPOINTS = frozenset(
@@ -32,13 +37,13 @@ ESSENTIAL_ENDPOINTS = frozenset(
         "auth.forgot_password",
         "auth.reset_password",
         "auth.change_password",
+        "auth.account_settings",
+        "auth.usage_locked",
+        "auth.change_email",
+        "auth.confirm_email",
+        "movies.watch_history",
         "admin.clear_view_as",
     }
-)
-NIGHT_WARNING = (
-    "Nočni počitek: filmi, glasba in druge razvedrilne vsebine so med "
-    "00:00 in 06:00 po uri tvoje naprave zaklenjene. "
-    "Zdravje in blog ostaneta dostopna."
 )
 
 
@@ -51,7 +56,7 @@ def device_night_locked():
         local = fitness.now_local().astimezone(ZoneInfo(unquote(name)))
     except (ZoneInfoNotFoundError, ValueError):
         return False
-    return local.hour < 6
+    return is_locked(usage_preferences(current_user), local)
 
 
 class AccessCache:
@@ -119,9 +124,8 @@ def init_fitness_access(app):
     def require_planned_activity():
         if (
             not current_user.is_authenticated
-            or not current_user.is_admin
             or request.endpoint in ESSENTIAL_ENDPOINTS
-            or request.blueprint == "fitness"
+            or request.blueprint in {"fitness", "legacy_fitness"}
         ):
             return None
         blog = request.blueprint == "blog" or (
@@ -131,6 +135,8 @@ def init_fitness_access(app):
                 or request.path.startswith("/admin/blog/")
             )
         )
+        if blog and not current_user.is_admin:
+            return None
         night = not blog and device_night_locked()
         progress = None
         if not night:
@@ -144,13 +150,19 @@ def init_fitness_access(app):
                     error="Preverjanje zdravja ni uspelo. Odpri Zdravje.",
                     fitness_url=url_for("fitness.panel"),
                 ), 503
+            enforced = current_user.is_admin or progress["enforce_activity"]
+            if not enforced:
+                return None
             g.fitness_access = progress
             weighing_locked = progress["weighing_status"]["locked"]
             if progress["allowed"] and not weighing_locked:
                 return None
         # View-as must not bypass the condition or trap the owner in redirects.
         session.pop("view_as", None)
-        fitness_url = url_for("fitness.panel")
+        fitness_url = url_for(
+            "auth.usage_locked" if night else "fitness.panel"
+        )
+        night_warning = lock_warning(usage_preferences(current_user))
         if (
             request.method not in ("GET", "HEAD")
             or request.is_json
@@ -158,15 +170,18 @@ def init_fitness_access(app):
             or request.accept_mimetypes.best == "application/json"
         ):
             response = jsonify(
-                error=NIGHT_WARNING
+                error=night_warning
                 if night
                 else (
                     "Od zadnjega tehtanja sta minila več kot dva meseca. "
                     "Zabeleži novo meritev teže za odklep ostalih vsebin."
                     if weighing_locked
                     else (
-                        "V zadnjih 7 dneh zabeleži tek ali kolesarjenje "
-                        "in kardio vadbo ali vadbo za moč."
+                        f"Zabeleži vsaj {progress['endurance_count']} "
+                        f"tekov/kolesarjenj v "
+                        f"{progress['endurance_days']} dneh "
+                        f"in {progress['strength_count']} vadb za moč/kardio "
+                        f"v {progress['strength_days']} dneh."
                     )
                 ),
                 fitness_url=fitness_url,
@@ -175,7 +190,7 @@ def init_fitness_access(app):
             response.status_code = 423
         else:
             warning = (
-                NIGHT_WARNING
+                night_warning
                 if night
                 else (
                     "Ostale vsebine so zaklenjene. "
@@ -183,9 +198,12 @@ def init_fitness_access(app):
                     "minila več kot dva meseca."
                     if weighing_locked
                     else (
-                        "Ostale vsebine so zaklenjene. V zadnjih 7 dneh "
-                        "zabeleži vsaj en tek ali kolesarjenje in vsaj "
-                        "eno kardio vadbo ali vadbo za moč."
+                        "Ostale vsebine so zaklenjene. "
+                        f"Zabeleži vsaj {progress['endurance_count']} "
+                        f"tekov/kolesarjenj v "
+                        f"{progress['endurance_days']} dneh "
+                        f"in {progress['strength_count']} vadb za moč/kardio "
+                        f"v {progress['strength_days']} dneh."
                     )
                 )
             )

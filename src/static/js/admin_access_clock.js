@@ -1,52 +1,50 @@
 (() => {
     "use strict";
+    const schedule = window.MarinkinoUsageLock;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (zone) document.cookie = `marinkino_device_timezone=${encodeURIComponent(zone)}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     const path = location.pathname;
+    const lockPage = path === "/account/usage-lock";
+    if (path === "/account" || path.startsWith("/account/") && !lockPage) return;
     if (path === "/blog" || path.startsWith("/blog/") || path === "/admin/blog" || path.startsWith("/admin/blog/")) return;
-    if (path === "/admin/fitness" || path.startsWith("/admin/fitness/") || ["/login", "/logout", "/welcome", "/admin/clear-view-as"].includes(path) || path.startsWith("/password/")) return;
+    if (path === "/admin/fitness" || path.startsWith("/admin/fitness/") || path === "/health" || path.startsWith("/health/") || ["/login", "/logout", "/welcome", "/admin/clear-view-as"].includes(path) || path.startsWith("/password/")) return;
 
     let timer, redirecting = false;
     function check() {
         clearTimeout(timer);
         const now = new Date();
-        if (now.getHours() < 6) {
+        const locked = schedule.locked(now);
+        if (lockPage) {
+            if (!locked) location.replace("/");
+        } else if (locked) {
             if (!redirecting) {
                 redirecting = true;
                 document.querySelectorAll("audio, video").forEach(media => media.pause());
-                location.replace("/admin/fitness/night-lock");
+                location.replace("/account/usage-lock");
             }
             return;
         }
-        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        const warningAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 50);
+        const remaining = schedule.nextStart(now) - now;
         let banner = document.getElementById("admin-night-warning");
-        if (now >= warningAt && document.body) {
-            // Native video fullscreen cannot display an HTML warning overlay.
-            if (document.fullscreenElement?.matches("video, audio")) {
-                document.exitFullscreen().catch(() => {});
-            }
-            document.querySelectorAll("video").forEach(video => {
-                if (video.webkitDisplayingFullscreen && typeof video.webkitExitFullscreen === "function") video.webkitExitFullscreen();
-            });
+        const movieWarning = document.getElementById("admin-movie-duration-warning");
+        if (!lockPage && schedule.config.enabled && remaining <= 10 * 60000 && document.body && (!movieWarning || movieWarning.hidden)) {
             if (!banner) {
                 banner = document.createElement("div");
                 banner.id = "admin-night-warning";
+                banner.className = "usage-lock-warning";
                 banner.setAttribute("role", "alert");
-                banner.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:2147483647;background:#fff3cd;color:#664d03;padding:16px 20px;text-align:center;font:600 16px/1.5 system-ui;box-shadow:0 -2px 12px #0002";
             }
-            const host = document.fullscreenElement || document.body;
+            const fullscreen = schedule.fullscreenHost();
+            const host = fullscreen || document.body;
             if (banner.parentElement !== host) host.appendChild(banner);
-            const minutes = Math.ceil((midnight - now) / 60000);
-            banner.textContent = `Nočni počitek: zaklep ob 00:00 čez ${minutes} min. Filmi, glasba in druge razvedrilne vsebine bodo zaklenjene do 06:00; Zdravje in blog ostaneta dostopna.`;
+            banner.classList.toggle("usage-fullscreen-warning", Boolean(fullscreen));
+            const minutes = Math.ceil(remaining / 60000);
+            banner.textContent = `Nočni počitek: zaklep ob ${schedule.config.start} čez ${minutes} min, do ${schedule.config.end}. Blog ostane dostopen.`;
         } else if (banner) banner.remove();
-        const boundary = now < warningAt ? warningAt : midnight;
-        timer = setTimeout(check, Math.max(1, Math.min(60000, boundary - now)));
+        timer = setTimeout(check, Math.min(30000, 60000 - now.getSeconds() * 1000 - now.getMilliseconds()));
     }
     check();
-    document.addEventListener("DOMContentLoaded", check);
-    document.addEventListener("visibilitychange", check);
-    document.addEventListener("fullscreenchange", check);
+    ["DOMContentLoaded", "visibilitychange", "fullscreenchange", "webkitfullscreenchange", "enterfullscreen", "exitfullscreen"].forEach(type => document.addEventListener(type, check));
     window.addEventListener("focus", check);
     window.addEventListener("pageshow", check);
 })();
