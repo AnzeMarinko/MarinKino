@@ -31,7 +31,10 @@ from content_preparation.subtitle_inventory import (
     SubtitleSelectionRequiredError,
     normalize_subtitles,
 )
-from content_preparation.subtitles.download_subtitles import get_subtitles
+from content_preparation.subtitles.download_subtitles import (
+    get_subtitles,
+    parse_series_episode,
+)
 from content_preparation.subtitles.rescale_captions import extract_audio
 from content_preparation.subtitles.translate_subtitles import translate
 from content_preparation.video_converter import convert_to_m3u8, convert_videos
@@ -274,7 +277,7 @@ def process_incoming_music_folder(folder_path=None):
     return failures
 
 
-def download_playlist(playlist_url, get_video=False):
+def download_playlist(playlist_url, get_video=False, include_subtitles=False):
     if get_video:
         incoming_folder = INCOMING_VIDEO_FOLDER
     else:
@@ -307,6 +310,9 @@ def download_playlist(playlist_url, get_video=False):
     if get_video:
         ydl_opts["format"] = "bestvideo+bestaudio/best"
         ydl_opts["merge_output_format"] = "mp4"
+        ydl_opts["writesubtitles"] = include_subtitles
+        ydl_opts["subtitleslangs"] = ["sl", "en"]
+        ydl_opts["writeautomaticsubtitles"] = False
     else:
         ydl_opts["format"] = "bestaudio/best"
         ydl_opts["postprocessors"] = [
@@ -646,17 +652,23 @@ def download_movie_subtitles():
         data = request.json
         folder = _movie_folder(data.get("folder"))
         videos = sorted(
-            path for path in folder.iterdir()
+            path
+            for path in folder.iterdir()
             if path.is_file() and path.suffix.lower() in MOVIE_EXTENSIONS
         )
-        if data.get("mode") == "collection" or ".collection" in folder.name.lower():
+        if (
+            data.get("mode") == "collection"
+            or ".collection" in folder.name.lower()
+        ):
             return jsonify(
-                status="ok", downloaded=False,
+                status="ok",
+                downloaded=False,
                 message="Zbirke ne potrebujejo podnapisov; prenos je preskočen.",
             )
         if len(videos) != 1:
             return jsonify(
-                status="ok", downloaded=False,
+                status="ok",
+                downloaded=False,
                 message="Film ima več delov ali nima videa; podnapise uredi ročno.",
             )
         metadata = data.get("metadata") or _saved_movie_metadata(folder)
@@ -688,12 +700,24 @@ def download_movie_subtitles():
         imdb_id = str(metadata.get("imdb_id", "")).strip()
         if not re.fullmatch(r"tt\d{7,10}", imdb_id):
             raise ValueError("Za prenos podnapisov najprej vnesi IMDb ID.")
+        episode = parse_series_episode(folder.name) or parse_series_episode(
+            videos[0].name
+        )
+        episode_options = (
+            {
+                "season_number": episode[0],
+                "episode_number": episode[1],
+            }
+            if episode
+            else {}
+        )
         downloaded = get_subtitles(
             metadata.get("title", folder.name),
             metadata.get("year", ""),
             imdb_id,
             str(folder),
             languages=missing,
+            **episode_options,
         )
         if downloaded:
             extract_audio(str(folder), str(videos[0]))
@@ -1031,6 +1055,8 @@ def download_yt_music():
 
 
 if __name__ == "__main__":
+    for url in []:
+        download_playlist(url, True, include_subtitles=True)
     # Opening the editor never renames or converts a library automatically.
     os.chdir(REPO_ROOT)
     app.run(host="127.0.0.1", port=8080, debug=False)

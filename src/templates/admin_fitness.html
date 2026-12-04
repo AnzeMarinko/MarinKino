@@ -5,9 +5,13 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_fitness.css') }}">
 <noscript><p class="admin-notice">Za vnos podatkov in prikaz grafov omogoči JavaScript.</p></noscript>
 <div class="fitness-toolbar">
-  <div class="admin-actions"><button type="button" class="btn btn-primary" data-new="measurements"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova meritev</button><button type="button" class="btn btn-outline-primary" data-new="activities">Zabeleži aktivnost</button><button type="button" class="btn btn-outline-secondary" data-fitness-settings>Cilji in višina</button></div>
+  <div class="admin-actions"><button type="button" class="btn btn-primary" data-new="measurements"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova meritev teže</button><button type="button" class="btn btn-outline-secondary" data-fitness-settings>Cilji in višina</button></div>
   <div class="admin-actions"><span class="small text-muted">Časovni pas: Ljubljana</span><button id="fitness-refresh" type="button" class="btn btn-sm btn-outline-secondary">Osveži pregled</button></div>
 </div>
+<section aria-label="Čas od zadnje aktivnosti ali meritve">
+  <h2 class="visually-hidden">Čas od zadnje aktivnosti ali meritve</h2>
+  <div id="fitness-recency" class="admin-stats admin-stats-three"></div>
+</section>
 <p id="fitness-message" class="admin-notice" role="status" hidden></p>
 <section id="fitness-access-panel" class="admin-panel fitness-access-panel" aria-label="Zdravje in aktivnosti">
   <h2>Zadnjih 7 dni</h2>
@@ -18,16 +22,12 @@
   <div id="fitness-suggestions" class="fitness-template-grid fitness-suggestion-grid"></div>
 </section>
 <div id="fitness-summary" class="admin-stats" aria-label="Zadnje meritve"></div>
-<section aria-label="Čas od zadnje aktivnosti ali meritve">
-  <h2 class="visually-hidden">Čas od zadnje aktivnosti ali meritve</h2>
-  <div id="fitness-recency" class="admin-stats admin-stats-three"></div>
-</section>
 <p id="fitness-weigh-reminder" class="admin-notice" role="status" hidden></p>
 <details class="admin-panel fitness-wellbeing"><summary id="fitness-wellbeing-title">Za dobro počutje · vsakodnevni opomniki</summary>
   <div class="fitness-wellbeing-grid">
     <p><strong>Spanje</strong><br>Potrebuješ vsaj 7 ur spanja. Poskusi vzdrževati reden urnik odpravljanja spat, po možnosti pred 23. uro.</p>
-    <p><strong>Dnevna svetloba</strong><br>Vsak dan pojdi vsaj malo ven v času dopoldneva ali zgodnjega popoldneva. Izogibaj se močnemu soncu poleti in pij dovolj tekočine.</p>
-    <p><strong>Prehrana in porcije</strong><br>Jej raznoliko, sezonsko, svežo, lokalno, domačo in čim manj predelano hrano. Ogljikovi hidrati naj bodo čim bolj polnovredni, beljakovine in maščobe čim manj pregrete, koristi pa tudi probiotična hrana (domače kislo mleko, kefir, domač jabolčni kis).</p>
+    <p><strong>Dnevna svetloba in hidracija</strong><br>Vsak dan se vsaj malo odpravi ven v času naravne svetlobe. Izogibaj se močnemu soncu poleti sredi dneva in pij dovolj tekočine.</p>
+    <p><strong>Prehrana in porcije</strong><br>Jej raznoliko, sezonsko, svežo, lokalno, domačo in čim manj procesirano hrano. Ogljikovi hidrati naj bodo čim bolj polnovredni, beljakovine in maščobe čim manj pregrete, koristi pa tudi probiotična hrana (domače kislo mleko, kefir, domač jabolčni kis).</p>
   </div>
   <p class="form-text mb-0">Splošna orientacija, ne osebni zdravstveni načrt.</p>
 </details>
@@ -39,7 +39,7 @@
 <section id="panel-overview" role="tabpanel" tabindex="0" aria-labelledby="tab-overview">
   <section class="admin-panel">
     <div class="admin-section-heading"><div><h2>Trendi meritev</h2><p>Praznih vrednosti ne nadomeščamo. Zelena črta povezuje meritve z vsemi izpolnjenimi pogoji.</p></div></div>
-    <div class="admin-filter-bar"><label for="fitness-period" class="form-label mb-0">Obdobje</label><select id="fitness-period" class="form-select w-auto"><option value="30">30 dni</option><option value="90" selected>90 dni</option><option value="365">1 leto</option><option value="all">Vse meritve</option></select><label class="fitness-check"><input id="fitness-comparable" type="checkbox"> Samo zjutraj, na tešče in po veliki potrebi</label></div>
+    <div class="admin-filter-bar"><label for="fitness-period" class="form-label mb-0">Obdobje</label><select id="fitness-period" class="form-select w-auto"><option value="90">90 dni</option><option value="365" selected>1 leto</option><option value="all">Vse meritve</option></select><label class="fitness-check"><input id="fitness-comparable" type="checkbox"> Samo zjutraj, na tešče in po veliki potrebi</label></div>
     <div class="admin-chart-grid"><div><h3>Telesna teža · kg</h3><div id="chart-weight" class="fitness-chart"></div></div><div><h3>Obseg pasu · cm</h3><div id="chart-waist" class="fitness-chart"></div></div><div><h3>ITM · kg/m²</h3><div id="chart-bmi" class="fitness-chart"></div></div><div><h3>Razmerje pas / višina</h3><div id="chart-ratio" class="fitness-chart"></div></div></div>
   </section>
   <section class="admin-panel"><h2>Kondicija</h2><p class="form-text">Razdalja in povprečna hitrost · večja pika pomeni novejšo aktivnost. Dotakni se pike za podrobnosti.</p><div class="admin-chart-grid"><div><h3><i class="bi bi-bicycle" aria-hidden="true"></i> Kolesarjenje</h3><div id="chart-cycling-fitness" class="fitness-chart"></div></div><div><h3><i class="bi bi-person-walking" aria-hidden="true"></i> Tek</h3><div id="chart-running-fitness" class="fitness-chart"></div></div></div></section>

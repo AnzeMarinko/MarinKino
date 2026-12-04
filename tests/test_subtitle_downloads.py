@@ -19,6 +19,68 @@ def put(folder, name, text="subtitle"):
     return path
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Show.S01E05.mkv", (1, 5)),
+        ("Show_s2e17p02.mp4", (2, 17)),
+        ("Show.S00E05.mp4", None),
+        ("Show.S01E00.mp4", None),
+        ("Show.S1E5-extra.mp4", (1, 5)),
+    ],
+)
+def test_parse_series_episode(name, expected):
+    assert download.parse_series_episode(name) == expected
+
+
+def test_opensubtitles_search_uses_parent_and_episode_metadata(monkeypatch):
+    api = Mock()
+    api.search.return_value = SimpleNamespace(data=[])
+    monkeypatch.setattr(download, "osub", api)
+
+    assert download.search_opensubtitles(
+        "tt1234567", ["en"], season_number=1, episode_number=5
+    ) == ([], None)
+
+    api.search.assert_called_once_with(
+        parent_imdb_id=1234567,
+        season_number=1,
+        episode_number=5,
+        type="episode",
+        languages="en",
+        order_by="download_count",
+        order_direction="desc",
+    )
+
+
+def test_series_fallback_search_includes_episode_identifier(
+    tmp_path, monkeypatch
+):
+    primary = Mock(return_value=([], None))
+    fallback = Mock(return_value=[])
+    monkeypatch.setattr(download, "search_opensubtitles", primary)
+    monkeypatch.setattr(download, "search_podnapisi_safe", fallback)
+    monkeypatch.setattr(download.time, "sleep", lambda _seconds: None)
+
+    assert not download.get_subtitles(
+        "The Show",
+        "2025",
+        "tt1234567",
+        tmp_path,
+        languages=["en"],
+        season_number=1,
+        episode_number=5,
+    )
+
+    primary.assert_called_once_with(
+        "tt1234567",
+        ["en"],
+        season_number=1,
+        episode_number=5,
+    )
+    fallback.assert_called_once_with("The Show S01E05", "2025", ["en"])
+
+
 def test_normalizes_filename_codes_and_pairs_without_losing_backups(tmp_path):
     put(tmp_path, "Film.slv.srt")
     put(tmp_path, "Film.slv.vtt", "WEBVTT\n\nsubtitle")
@@ -222,3 +284,24 @@ def test_legacy_translation_preserves_downloaded_marker_and_vtt_pair(
     assert (tmp_path / "subtitles-SloSubs-auto.srt").exists()
     subtitles.rescale_subtitles.assert_called_once()
     network.assert_not_called()
+
+
+def test_prepare_subtitles_requests_series_episode_metadata(
+    tmp_path, monkeypatch
+):
+    folder = tmp_path / "The.Show.S01E05"
+    folder.mkdir()
+    video = folder / "episode.mp4"
+    video.write_bytes(b"video")
+    download = Mock(return_value=False)
+    monkeypatch.setattr(subtitles, "get_subtitles", download)
+    monkeypatch.setattr(subtitles, "extract_audio", Mock())
+
+    subtitles.prepare_subtitles(
+        folder,
+        video,
+        SimpleNamespace(title="The Show", year="2025", imdb_id="tt1234567"),
+    )
+
+    assert download.call_args.kwargs["season_number"] == 1
+    assert download.call_args.kwargs["episode_number"] == 5

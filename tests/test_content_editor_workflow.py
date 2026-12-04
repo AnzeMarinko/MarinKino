@@ -143,6 +143,33 @@ def test_subtitle_download_normalizes_and_requests_only_missing_language(
     extract.assert_called_once_with(str(tmp_path), str(tmp_path / "film.mp4"))
 
 
+def test_series_subtitle_download_passes_episode_metadata(
+    editor, tmp_path, monkeypatch
+):
+    module = editor.module
+    folder = tmp_path / "The.Show.S01E05"
+    folder.mkdir()
+    (folder / "episode.mp4").write_bytes(b"video")
+    monkeypatch.setattr(module, "_movie_folder", lambda _name: folder)
+    module.parse_series_episode.return_value = (1, 5)
+    download = Mock(return_value=True)
+    monkeypatch.setattr(module, "get_subtitles", download)
+    monkeypatch.setattr(module, "extract_audio", Mock())
+
+    response = post(
+        editor,
+        "/api/movies/subtitles/download",
+        {
+            "folder": folder.name,
+            "metadata": {"imdb_id": "tt1234567", "title": "The Show"},
+        },
+    )
+
+    assert response.status_code == 200
+    assert download.call_args.kwargs["season_number"] == 1
+    assert download.call_args.kwargs["episode_number"] == 5
+
+
 def test_subtitle_download_asks_before_archiving_duplicates(
     editor, tmp_path, monkeypatch
 ):

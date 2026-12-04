@@ -37,6 +37,7 @@ data/memes/*.JPG
 data/memes/*.PNG
 data/memes/*.GIF
 data/memes/*.jpeg
+data/memes/*.JPEG
 data/memes/*.webp
 data/memes/*.WEBP
 data/memes/*.png

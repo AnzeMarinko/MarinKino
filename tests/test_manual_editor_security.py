@@ -24,7 +24,9 @@ def editor(tmp_path, monkeypatch):
         },
         "content_preparation.get_movie_metadata": {"MovieMetadata": Mock()},
         "content_preparation.subtitles.download_subtitles": {
+            "DOWNLOADED_MARKER": "-Downloaded",
             "get_subtitles": Mock(),
+            "parse_series_episode": Mock(return_value=None),
         },
         "content_preparation.subtitles.translate_subtitles": {
             "translate": Mock(),

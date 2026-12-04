@@ -1,5 +1,6 @@
 import logging
 import os
+from pathlib import Path
 
 import chardet
 import gemini_srt_translator as gst
@@ -59,15 +60,26 @@ def translate(
             gst.gemini_api_key = GEMINI_API_KEY
             gst.target_language = target_language_long_name
             gst.input_file = input_srt_file
-            output_srt_file = input_srt_file.replace(
-                ".srt", f"-{target_language_short_name}Subs-auto.srt"
+            # file name
+            output_srt_file = str(
+                (
+                    Path(input_srt_file).parent
+                    / f"subtitles-{target_language_short_name}Subs-auto.srt"
+                )
             )
             gst.output_file = output_srt_file
 
             gst.translate()
             os.rename(
                 input_srt_file,
-                input_srt_file.replace(".srt", f"-{detected_lang}Subs.srt"),
+                str(
+                    str(
+                        (
+                            Path(input_srt_file).parent
+                            / f"subtitles-{detected_lang}Subs.srt"
+                        )
+                    )
+                ),
             )
             log.info(f"✅ Prevod zaključen: {output_srt_file}")
 

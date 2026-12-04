@@ -21,19 +21,59 @@ osub = OpenSubtitles("MarinKino", OPENSUBTITLESCOM_TOKEN)
 # (rescale) only ever touches subtitles we downloaded, never ones already
 # present in the video container or placed manually.
 DOWNLOADED_MARKER = "-Downloaded"
+_SERIES_EPISODE = re.compile(
+    r"(?<![A-Z0-9])S(?P<season>\d{1,2})E(?P<episode>\d{1,3})"
+    r"(?:P\d+)?(?!\d)",
+    re.IGNORECASE,
+)
 
 
-def search_opensubtitles(imdb_id, languages=("sl", "en"), num=1):
+def parse_series_episode(value):
+    match = _SERIES_EPISODE.search(str(value))
+    if not match:
+        return None
+    season = int(match.group("season"))
+    episode = int(match.group("episode"))
+    if season < 1 or episode < 1:
+        return None
+    return season, episode
+
+
+def search_opensubtitles(
+    imdb_id,
+    languages=("sl", "en"),
+    num=1,
+    season_number=None,
+    episode_number=None,
+):
+    if (season_number is None) != (episode_number is None):
+        raise ValueError("Both season_number and episode_number are required.")
+    if season_number is not None and (
+        season_number < 1 or episode_number < 1
+    ):
+        raise ValueError("Season and episode numbers must be positive.")
+
     osub.login("anzem", OPENSUBTITLESCOM_PASSWORD)
     results = []
     for lang in languages:
         try:
-            subs = osub.search(
-                imdb_id=imdb_id.replace("tt", ""),
-                languages=lang,
-                order_by="download_count",
-                order_direction="desc",
-            )
+            if season_number is None:
+                subs = osub.search(
+                    imdb_id=int(imdb_id.replace("tt", "")),
+                    languages=lang,
+                    order_by="download_count",
+                    order_direction="desc",
+                )
+            else:
+                subs = osub.search(
+                    parent_imdb_id=int(imdb_id.replace("tt", "")),
+                    season_number=season_number,
+                    episode_number=episode_number,
+                    type="episode",
+                    languages=lang,
+                    order_by="download_count",
+                    order_direction="desc",
+                )
             for s in subs.data[:num]:
                 if len(s.files) == 1:
                     results.append(
@@ -142,7 +182,18 @@ def download_podnapisi_safe(sub, index, extract_path):
     return downloaded
 
 
-def get_subtitles(title, year, imdb_id, path, languages=("sl", "en")):
+def get_subtitles(
+    title,
+    year,
+    imdb_id,
+    path,
+    languages=("sl", "en"),
+    season_number=None,
+    episode_number=None,
+):
+    if (season_number is None) != (episode_number is None):
+        raise ValueError("Both season_number and episode_number are required.")
+
     present, _changes = normalize_subtitles(path)
     languages = list(
         dict.fromkeys(
@@ -154,7 +205,15 @@ def get_subtitles(title, year, imdb_id, path, languages=("sl", "en")):
         return False
 
     # 1. OpenSubtitles
-    subs, err = search_opensubtitles(imdb_id, languages)
+    if season_number is None:
+        subs, err = search_opensubtitles(imdb_id, languages)
+    else:
+        subs, err = search_opensubtitles(
+            imdb_id,
+            languages,
+            season_number=season_number,
+            episode_number=episode_number,
+        )
     time.sleep(1)
     downloaded_languages = set()
     if subs:
@@ -171,7 +230,10 @@ def get_subtitles(title, year, imdb_id, path, languages=("sl", "en")):
         return True
 
     # 2. podnapisi.net fallback
-    subs = search_podnapisi_safe(title, str(year), missing)
+    search_title = title
+    if season_number is not None:
+        search_title = f"{title} S{season_number:02d}E{episode_number:02d}"
+    subs = search_podnapisi_safe(search_title, str(year), missing)
     if subs:
         for i, sub in enumerate(subs):
             if download_podnapisi_safe(sub, i, path):

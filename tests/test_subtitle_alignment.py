@@ -186,6 +186,25 @@ def test_speech_analysis_runs_at_successful_download(
         extract.assert_not_called()
 
 
+def test_series_episode_download_passes_season_and_episode(
+    tmp_path, monkeypatch
+):
+    download = Mock(return_value=False)
+    monkeypatch.setattr(pipeline, "get_subtitles", download)
+    monkeypatch.setattr(pipeline, "ask_yes_no", lambda *_a, **_kw: True)
+    metadata = SimpleNamespace(
+        title="The Show", year="2025", imdb_id="tt1234567"
+    )
+    video = tmp_path / "episode.mp4"
+    folder = tmp_path / "The.Show.S01E05"
+    folder.mkdir()
+
+    pipeline.step_check_download_subtitles(folder, metadata, video)
+
+    assert download.call_args.kwargs["season_number"] == 1
+    assert download.call_args.kwargs["episode_number"] == 5
+
+
 def test_split_movie_skips_automatic_subtitles_after_merge(
     tmp_path, monkeypatch, caplog
 ):

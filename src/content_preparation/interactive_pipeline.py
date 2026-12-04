@@ -29,6 +29,7 @@ from .subtitles import (
     propose_alignment,
     translate,
 )
+from .subtitles.download_subtitles import parse_series_episode
 from .video_converter import convert_to_m3u8, convert_videos, get_videos_list
 
 log = logging.getLogger(__name__)
@@ -160,9 +161,19 @@ def step_check_download_subtitles(folder, metadata, video_path):
     is_slovenian = (
         "slosinh" in folder.name.lower() or "slovenski-filmi" in str(folder)
     )
-    is_series = ".S1E" in folder.name
+    series_episode = parse_series_episode(folder.name) or parse_series_episode(
+        Path(video_path).name
+    )
+    episode_options = (
+        {
+            "season_number": series_episode[0],
+            "episode_number": series_episode[1],
+        }
+        if series_episode
+        else {}
+    )
 
-    if is_slovenian or is_series:
+    if is_slovenian:
         log.info("ℹ️ Samodejni prenos podnapisov ni potreben.")
         return
     present, _changes = normalize_subtitles_interactive(folder)
@@ -194,6 +205,7 @@ def step_check_download_subtitles(folder, metadata, video_path):
         metadata.imdb_id,
         str(folder),
         languages=languages,
+        **episode_options,
     )
     if downloaded:
         extract_audio(str(folder), str(video_path))
@@ -350,9 +362,7 @@ def process_single_movie(folder):
             step_translate_missing_slovenian(folder)
             _mark_confirmed(folder, "subtitles_translated")
     else:
-        log.info(
-            "ℹ️ Koraki s podnapisi se preskočijo (zbirka ali več videov)."
-        )
+        log.info("ℹ️ Koraki s podnapisi se preskočijo (zbirka ali več videov).")
 
     for video in get_videos_list(folder):
         log.info(f"📦 Ustvarjam HLS (m3u8) za: {video.name}")

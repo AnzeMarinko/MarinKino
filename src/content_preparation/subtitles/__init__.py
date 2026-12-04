@@ -3,7 +3,11 @@ import os
 from pathlib import Path
 
 from ..subtitle_inventory import normalize_subtitles_interactive
-from .download_subtitles import DOWNLOADED_MARKER, get_subtitles
+from .download_subtitles import (
+    DOWNLOADED_MARKER,
+    get_subtitles,
+    parse_series_episode,
+)
 from .rescale_captions import (
     apply_alignment,  # noqa: F401
     apply_downloaded_alignment,  # noqa: F401
@@ -20,6 +24,17 @@ def prepare_subtitles(folder, video_file, metadata):
     folder_path = Path(folder)
     video_path = Path(video_file)
     folder_name_lower = folder_path.name.lower()
+    series_episode = parse_series_episode(
+        folder_path.name
+    ) or parse_series_episode(video_path.name)
+    episode_options = (
+        {
+            "season_number": series_episode[0],
+            "episode_number": series_episode[1],
+        }
+        if series_episode
+        else {}
+    )
 
     # Preverimo, če gre za slovensko vsebino
     is_slovenian_content = (
@@ -56,12 +71,10 @@ def prepare_subtitles(folder, video_file, metadata):
 
     ensubs_missing = "en" not in present
     slosubs_missing = "sl" not in present
-    is_series = ".S1E" in folder_path.name
     if (
         (ensubs_missing or slosubs_missing)
         and not is_slovenian_content
         and metadata.imdb_id
-        and not is_series
     ):
         log.info(f"🔍 Pridobivam podnapise za: {folder_path.name}")
         get_subtitles(
@@ -71,9 +84,10 @@ def prepare_subtitles(folder, video_file, metadata):
             str(folder_path),
             languages=(["sl"] if slosubs_missing else [])
             + (["en"] if ensubs_missing else []),
+            **episode_options,
         )
 
-    elif not is_slovenian_content and metadata.imdb_id and not is_series:
+    elif not is_slovenian_content and metadata.imdb_id:
         # Preverimo sumljive situacije z več podnapisi
         existing_srts = list(folder_path.glob("*.srt"))
         has_main = any(s.name == "subtitles.srt" for s in existing_srts)
