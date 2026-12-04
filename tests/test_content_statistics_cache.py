@@ -3,10 +3,12 @@
 import json
 import os
 from datetime import date
+from pathlib import Path
 from unittest.mock import Mock
 
 import fakeredis
 import pytest
+from flask import Flask, render_template
 
 import admin_statistics
 import blog_content
@@ -155,3 +157,61 @@ def test_statistics_cache_refreshes_after_ttl_and_preserves_snapshot(
         cache.snapshot(posts, date(2026, 11, 6))["blog_stats"][0]["title"]
         == "Updated title"
     )
+
+
+def test_blog_languages_count_exact_30_day_window_and_render_shares():
+    redis = fakeredis.FakeRedis(decode_responses=True)
+    posts = {
+        "one": {"title": "First", "created_at": "2026-10-01"},
+        "two": {"title": "Second", "created_at": "2026-10-02"},
+    }
+    for key, counts in [
+        ("blog:languages:one:2026-11-06", {"unknown": 4, "en": 3, "de": 1}),
+        ("blog:languages:one:2026-10-08", {"sl": 2}),
+        ("blog:languages:two:2026-11-05", {"cs": 2}),
+        ("blog:languages:one:2026-10-07", {"en": 100}),
+        ("blog:languages:one:2026-11-07", {"en": 100}),
+        ("blog:languages:deleted:2026-11-06", {"en": 100}),
+    ]:
+        redis.hset(key, mapping=counts)
+    summary = admin_statistics.collect_statistics(
+        redis, posts, date(2026, 11, 6)
+    )["blog_language_stats"]
+    assert summary["total"] == 12
+    assert summary["translated"] == 6
+    assert summary["percentage"] == 50
+    rows = {row["code"]: row for row in summary["rows"]}
+    assert rows["unknown"]["views"] == 4
+    assert rows["unknown"]["percentage"] == pytest.approx(100 / 3)
+    assert rows["en"]["name"] == "English"
+    assert rows["en"]["percentage"] == 25
+    assert rows["cs"]["name"] == "CS"
+    app = Flask(
+        __name__,
+        template_folder=str(
+            Path(__file__).resolve().parents[1] / "src/templates"
+        ),
+    )
+    with app.app_context():
+        html = render_template(
+            "partials/blog_language_stats.html", blog_language_stats=summary
+        )
+        empty = render_template("partials/blog_language_stats.html")
+    assert "50.0 %" in html
+    assert "English" in html
+    assert "25.0 %" in html
+    assert "Brez zaznanega jezika prevoda" in html
+    assert "Podatkov o jezikih še ni" in empty
+    assert "0.0 %" in empty
+
+
+def test_blog_language_measurement_does_not_guess_historical_languages():
+    redis = fakeredis.FakeRedis(decode_responses=True)
+    posts = {"one": {"title": "First", "created_at": "2026-10-01"}}
+    redis.hset("blog:views:one:2026-11-06", mapping={"views": 1000})
+    summary = admin_statistics.collect_statistics(
+        redis, posts, date(2026, 11, 6)
+    )["blog_language_stats"]
+    assert summary == {
+        "total": 0, "translated": 0, "percentage": 0, "rows": []
+    }

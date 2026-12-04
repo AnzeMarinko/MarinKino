@@ -27,7 +27,7 @@ from redis.exceptions import RedisError
 from blog_content import load_posts, render_post_content
 from blog_i18n import BLOG_LANGUAGES, messages, normalize_language
 from blog_images import image_sources, post_gallery
-from blog_translation import translate_url
+from blog_translation import requested_translation_language, translate_url
 from blog_unique import blog_ip_digest
 from mail_jobs import queue_mail
 from security_storage import atomic_write_json, serialized_json
@@ -547,6 +547,13 @@ def blog_post(post_id):
         try:
             pipeline = redis_client.pipeline()
             pipeline.hincrby(key, "views", 1)
+            if post.get("published", False):
+                language_key = f"blog:languages:{post_id}:{today}"
+                language = requested_translation_language(
+                    request.args, request.cookies
+                )
+                pipeline.hincrby(language_key, language, 1)
+                pipeline.expire(language_key, 31 * 86400)
             client_ip = request.remote_addr
             if client_ip:
                 try:

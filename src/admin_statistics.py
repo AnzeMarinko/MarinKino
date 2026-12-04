@@ -8,6 +8,8 @@ from itertools import islice
 from threading import Lock
 from time import monotonic
 
+from blog_i18n import BLOG_LANGUAGES
+
 
 def _hashes(redis, keys):
     """Batch round trips without retaining the complete Redis keyspace."""
@@ -205,6 +207,46 @@ def _blog_views(redis, posts, today):
     return dict(daily), post_daily, stats
 
 
+def _blog_languages(redis, posts, today):
+    cutoff = (today - timedelta(days=29)).isoformat()
+    last_day = today.isoformat()
+    keys = (
+        key
+        for key in redis.scan_iter("blog:languages:*", count=100)
+        if key.removeprefix("blog:languages:").rsplit(":", 1)[0] in posts
+        and cutoff <= key.rsplit(":", 1)[-1] <= last_day
+    )
+    counts = Counter()
+    for _key, languages in _hashes(redis, keys):
+        counts.update({code: int(count) for code, count in languages.items()})
+    total = sum(counts.values())
+    translated = sum(
+        count
+        for code, count in counts.items()
+        if code not in {"sl", "unknown"}
+    )
+    return {
+        "total": total,
+        "translated": translated,
+        "percentage": 100 * translated / total if total else 0,
+        "rows": [
+            {
+                "code": code,
+                "name": (
+                    "Brez zaznanega jezika prevoda"
+                    if code == "unknown"
+                    else BLOG_LANGUAGES.get(code, {}).get("name", code.upper())
+                ),
+                "views": count,
+                "percentage": 100 * count / total if total else 0,
+            }
+            for code, count in sorted(
+                counts.items(), key=lambda item: (-item[1], item[0])
+            )
+        ],
+    }
+
+
 def collect_statistics(redis, posts, today):
     access, users = _daily_access(redis, today)
     watch, columns = _watch_statistics(redis)
@@ -218,6 +260,7 @@ def collect_statistics(redis, posts, today):
         "blog_views_daily": blog_daily,
         "blog_posts_daily": blog_posts,
         "blog_stats": blog_stats,
+        "blog_language_stats": _blog_languages(redis, posts, today),
         "total_blog_views": sum(post["views"] for post in blog_stats),
     }
 

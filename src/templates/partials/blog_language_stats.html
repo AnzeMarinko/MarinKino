@@ -1,0 +1,19 @@
+{% set language_stats = blog_language_stats|default({'total': 0, 'translated': 0, 'percentage': 0, 'rows': []}) %}
+<div id="blog-language-stats" class="mb-4">
+  <h3>Jeziki odpiranj · zadnjih 30 dni</h3>
+  <div class="admin-stats admin-stats-three">
+    <div class="admin-stat"><span>Odpiranja z zaznanim tujim jezikom</span><strong>{{ language_stats.translated }}</strong></div>
+    <div class="admin-stat"><span>Delež med izmerjenimi odpiranji</span><strong>{{ '%.1f'|format(language_stats.percentage) }} %</strong></div>
+    <div class="admin-stat"><span>Vsa izmerjena odpiranja</span><strong>{{ language_stats.total }}</strong></div>
+  </div>
+  {% if language_stats.rows %}
+  <div class="table-responsive"><table class="table table-hover" data-sortable>
+    <thead><tr><th scope="col" data-sort="text">Zaznani jezik</th><th scope="col" data-sort="number">Odpiranja · 30 dni</th><th scope="col" data-sort="number">Delež vseh izmerjenih odpiranj</th></tr></thead>
+    <tbody>{% for language in language_stats.rows %}<tr><td>{{ language.name }}{% if language.code != 'unknown' %} <span class="text-muted">({{ language.code }})</span>{% endif %}</td><td>{{ language.views }}</td><td data-sort-value="{{ language.percentage }}">{{ '%.1f'|format(language.percentage) }} %</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="admin-empty">Podatkov o jezikih še ni. Beleženje se začne z novimi odpiranji javnih objav.</p>{% endif %}
+  <details class="admin-help"><summary>Kako se beležijo jeziki?</summary>
+    <p class="small text-muted mt-2">Štejemo zahteve za javne objave z jezikom iz povezave za prevod ali piškotka Google Translate. Delež je izračunan med vsemi izmerjenimi odpiranji v zadnjih 30 koledarskih dneh, tudi tistimi brez zaznanega jezika. Podatki se zbirajo od uvedbe merjenja; starejših ogledov ne razvrščamo za nazaj.</p>
+    <p class="small text-muted">Jezik označuje zahtevan prevod, ne potrjenega branja. Google lahko prevod posreduje iz predpomnilnika; prevodov, ki jezika ne posredujejo strani (npr. nekateri prevodi v brskalniku), ne moremo prepoznati. »Brez zaznanega jezika prevoda« zato ne pomeni nujno branja v slovenščini. To so odpiranja, ne unikatni obiskovalci.</p>
+  </details>
+</div>

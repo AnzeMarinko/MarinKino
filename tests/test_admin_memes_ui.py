@@ -116,6 +116,10 @@ def ui(tmp_path):
             users_count=2,
             blog_stats=[],
             total_blog_views=0,
+            blog_language_stats=app.config.get(
+                "BLOG_LANGUAGE_STATS",
+                {"total": 0, "translated": 0, "percentage": 0, "rows": []},
+            ),
             total_si_views=0,
             users=["Ana", "Bine"],
             users_stats={
@@ -352,6 +356,38 @@ def browser(ui):
     server.shutdown()
     thread.join(timeout=5)
     assert not errors, errors
+
+
+def test_browser_blog_language_statistics_show_counts_and_shares(ui, browser):
+    import fakeredis
+
+    from admin_statistics import collect_statistics
+
+    store = fakeredis.FakeRedis(decode_responses=True)
+    store.hset(
+        "blog:languages:one:2026-11-06",
+        mapping={"en": 3, "de": 1, "unknown": 6},
+    )
+    summary = collect_statistics(
+        store,
+        {"one": {"title": "First", "created_at": "2026-11-01"}},
+        datetime(2026, 11, 6).date(),
+    )["blog_language_stats"]
+    ui.app.config["BLOG_LANGUAGE_STATS"] = summary
+    page = browser.page
+    page.goto(browser.base + "/admin")
+    panel = page.locator("#blog-language-stats")
+    assert panel.locator(".admin-stat strong").all_text_contents() == [
+        "4", "40.0 %", "10"
+    ]
+    assert "English (en)" in panel.locator("tbody").inner_text()
+    assert "Deutsch (de)" in panel.locator("tbody").inner_text()
+    assert "30.0 %" in panel.locator("tbody").inner_text()
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= innerWidth + 1"
+        )
 
 
 def test_browser_admin_filters_comments_and_mobile_layout(
