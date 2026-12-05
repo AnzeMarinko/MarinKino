@@ -2,6 +2,7 @@
 
 import ast
 import os
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,12 @@ from flask_login import current_user, login_required
 from test_admin_memes_ui import browser as browser_fixture
 from test_admin_memes_ui import ui as ui_fixture
 
-from admin_log_reader import file_entry, host_snapshot, secret_values
+from admin_log_reader import (
+    file_entry,
+    filter_log_text,
+    host_snapshot,
+    secret_values,
+)
 
 ui = ui_fixture
 browser = browser_fixture
@@ -42,13 +48,17 @@ def sections(ui):
         lambda: render_template("index.html", pagetitle="MarinKino", **stats),
     )
     log_path = ui.files / "system.log"
-    log_path.write_text("".join(f"LOG-{index:03}\n" for index in range(300)))
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    log_path.write_text(
+        "".join(f"{timestamp} LOG-{index:03}\n" for index in range(300))
+    )
     namespace = dict(
         os=os,
         abort=abort,
         request=request,
         make_response=make_response,
         file_entry=file_entry,
+        filter_log_text=filter_log_text,
         host_snapshot=host_snapshot,
         secret_values=secret_values,
         HOST_SNAPSHOT=ui.files / "host-status.json",
@@ -97,8 +107,8 @@ def test_log_tab_limits_output_without_changing_file(sections):
     before = sections.log_path.read_bytes()
     response = sections.client.get("/admin/logs")
     assert response.status_code == 200
-    assert "LOG-099" not in response.text
-    assert "LOG-100" in response.text and "LOG-299" in response.text
+    assert "LOG-199" not in response.text
+    assert "LOG-200" in response.text and "LOG-299" in response.text
     assert sections.log_path.read_bytes() == before
     sections.log_path.unlink()
     assert "Dnevnik trenutno ni na voljo." in (

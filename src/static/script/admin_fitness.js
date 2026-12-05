@@ -62,7 +62,7 @@
         });
         const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
         if (response.redirected) throw new Error("Seja je potekla. Osveži stran in se prijavi; podatki v obrazcu so ohranjeni.");
-        if (!response.ok) throw new Error(data.error || (response.status === 400 ? "Zapis ni veljaven ali pa je seja potekla. Osveži stran in poskusi znova." : "Zahteva ni uspela. Podatki v obrazcu so ohranjeni."));
+        if (!response.ok) throw new Error(`${data.error || "Zahteva ni uspela; strežnik ni vrnil podrobnosti."} (HTTP ${response.status}; ${method} /health${path.split("/").slice(0, 2).join("/")}) Podatki v obrazcu so ohranjeni.`);
         if (method === "GET" && !data.profile) throw new Error("Pregleda ni mogoče naložiti. Osveži stran.");
         return data;
     }
@@ -188,7 +188,14 @@
     function renderAccess() {
         const progress = state.plan_progress;
         const weighing = state.weighing_status;
-        el("fitness-access-status").textContent = !state.profile.enforce_activity && !state.activity_required ? "Samo spremljanje: neopravljene aktivnosti ne zaklenejo vsebin." : progress.allowed ? "Oba pogoja minimalne aktivnosti sta izpolnjena." : "Za odklep izpolni spodnja minimuma aktivnosti.";
+        const enforced = state.profile.enforce_activity || state.activity_required;
+        el("fitness-access-status").textContent = !enforced
+            ? "Zaklep je izklopljen: neizpolnjeni minimumi ne omejijo dostopa."
+            : weighing.locked
+                ? "Dostop je zaklenjen: zabeleži novo tehtanje za odklep."
+                : progress.allowed
+                    ? "Dostop je odprt: oba obvezna minimuma sta izpolnjena."
+                    : "Dostop je zaklenjen: izpolni oba obvezna minimuma.";
         el("fitness-plan-progress").innerHTML = `<span>${progress.recent_endurance >= progress.endurance_count ? "✓" : "○"} Tek ali kolesarjenje: ${progress.recent_endurance}/${progress.endurance_count} v ${progress.endurance_days} dneh</span><span>${progress.recent_cardio_or_strength >= progress.strength_count ? "✓" : "○"} Kardio ali moč: ${progress.recent_cardio_or_strength}/${progress.strength_count} v ${progress.strength_days} dneh</span>`;
         const node = el("fitness-access-suggestions");
         const needsWeighing = weighing.locked && (state.profile.enforce_activity || state.activity_required);
@@ -210,7 +217,6 @@
     function emptyChart(id, text) { el(id).innerHTML = `<p class="admin-empty">${escape(text)}</p>`; }
     const svgText = (x, y, label, extra = "") => `<text x="${x}" y="${y}" font-size="11" fill="#627589" ${extra}>${escape(label)}</text>`;
     function lineChart(id, key, label, digits = 1, references = []) {
-        const guides = references.map(reference => typeof reference === "number" ? { value: reference, label: `Orientacija ${fmt(reference, digits)}`, color: "#b47d35" } : reference);
         const period = el("fitness-period").value;
         const cutoff = period === "all" ? "" : addDays(state.today, -Number(period));
         const comparable = el("fitness-comparable").checked;
@@ -219,6 +225,14 @@
         const rows = periodRows.filter(row => !comparable || hasComparableConditions(row));
         const comparableRows = comparable ? [] : periodRows.filter(hasComparableConditions);
         if (!rows.length) { emptyChart(id, (key === "bmi" || key === "waist_height_ratio") && !state.profile.height_cm ? "Za ta prikaz potrebujemo višino in ustrezne meritve." : "Za izbrano obdobje in pogoje ni meritev."); return; }
+        const selectedReferences = typeof references === "function" ? references(rows) : references;
+        let guides = selectedReferences.map(reference => typeof reference === "number" ? { value: reference, label: `Orientacija ${fmt(reference, digits)}`, color: "#b47d35" } : reference);
+        const lower = guides.find(guide => guide.bound === "lower");
+        const upper = guides.find(guide => guide.bound === "upper");
+        if (lower && upper) {
+            if (rows.every(row => row[key] > upper.value)) guides = guides.filter(guide => guide !== lower);
+            else if (rows.every(row => row[key] < lower.value)) guides = guides.filter(guide => guide !== upper);
+        }
         const width = Math.max(320, Math.min(540, el(id).clientWidth || 540)), height = 245, left = 52, right = 20, top = 25, bottom = 35;
         const times = rows.map(row => +new Date(row.timestamp));
         let minTime = Math.min(...times), maxTime = Math.max(...times);
@@ -314,9 +328,30 @@
     function renderCharts() {
         fitnessChart("cycling"); fitnessChart("running");
         const targetGuide = (value, unit) => value == null ? [] : [{ value, label: `Cilj ${fmt(value)} ${unit}`, color: "#a364ae" }];
-        lineChart("chart-weight", "weight_kg", "Graf telesne teže", 1, [...targetGuide(state.profile.target_weight_kg, "kg"), ...[state.profile.min_weight_kg, state.profile.max_weight_kg].filter(value => value != null).map(value => ({value, label: `Želena meja ${fmt(value)} kg`, color: "#728bc1"}))]);
-        lineChart("chart-waist", "waist_cm", "Graf obsega pasu", 1, [...targetGuide(state.profile.target_waist_cm, "cm"), ...[state.profile.min_waist_cm, state.profile.max_waist_cm].filter(value => value != null).map(value => ({value, label: `Želena meja ${fmt(value)} cm`, color: "#728bc1"}))]);
-        lineChart("chart-bmi", "bmi", "Graf ITM");
+        const boundGuides = (lower, upper, unit) => [[lower, "lower", "spodnja"], [upper, "upper", "zgornja"]]
+            .filter(([value]) => value != null)
+            .map(([value, bound, name]) => ({ value, bound, label: `Želena ${name} meja ${fmt(value)} ${unit}`, color: "#728bc1" }));
+        const bmiGuides = rows => {
+            if (!state.reference_ranges.adult) return [];
+            const names = ["pod običajnim", "običajen", "povišan", "visok"];
+            const boundaries = state.reference_ranges.bmi_rules.slice(1).map((rule, index) => ({
+                value: rule[1],
+                label: `ITM ${fmt(rule[1])}: ${names[index]} / ${names[index + 1]}`,
+                color: "#b47d35"
+            }));
+            const values = rows.map(row => row.bmi);
+            const latest = rows.reduce((a, b) => new Date(a.timestamp) >= new Date(b.timestamp) ? a : b).bmi;
+            const closest = Math.min(...boundaries.map(guide => Math.abs(latest - guide.value)));
+            const minimum = Math.min(...values), maximum = Math.max(...values);
+            return boundaries.filter(guide =>
+                Math.abs(latest - guide.value) <= closest ||
+                (minimum <= guide.value && maximum >= guide.value) ||
+                values.some(value => Math.abs(value - guide.value) < guide.value * .05)
+            );
+        };
+        lineChart("chart-weight", "weight_kg", "Graf telesne teže", 1, [...targetGuide(state.profile.target_weight_kg, "kg"), ...boundGuides(state.profile.min_weight_kg, state.profile.max_weight_kg, "kg")]);
+        lineChart("chart-waist", "waist_cm", "Graf obsega pasu", 1, [...targetGuide(state.profile.target_waist_cm, "cm"), ...boundGuides(state.profile.min_waist_cm, state.profile.max_waist_cm, "cm")]);
+        lineChart("chart-bmi", "bmi", "Graf ITM", 1, bmiGuides);
         lineChart("chart-ratio", "waist_height_ratio", "Graf razmerja pas/višina", 2, [0.5, 0.6]);
         const weekly = state.weekly, width = 960, height = 265, left = 50, top = 20, baseline = 220;
         const maximum = Math.max(30, ...weekly.map(week => week.minutes));
@@ -482,6 +517,10 @@
         event.preventDefault();
         const form = event.currentTarget;
         const payload = { ...state.profile, ...serialize(form) };
+        const year = el("fitness-birth-year").value;
+        const month = el("fitness-birth-month-select").value;
+        payload.sex = form.elements.namedItem("sex").value || null;
+        payload.birth_month = year && month ? `${year}-${month}` : null;
         payload.enforce_activity = state.activity_required || form.elements.enforce_activity.value === "true";
         save(form, "/profile", "PUT", payload);
     });

@@ -1,6 +1,7 @@
 :root { --site-ink: #263849; --site-muted: #536575; --site-accent: #286e75; --site-border: #e2e8ec; }
 html { scroll-padding-top: calc(var(--site-header-height, 77px) + 20px); }
 #main-content:focus { outline: none; }
+.app-update-notice { position: fixed; z-index: 1050; inset: auto 0 env(safe-area-inset-bottom, 0px); max-width: 32rem; margin-inline: auto !important; }
 .site-skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 1100; transform: translateY(-200%); background: #263849; color: #fff; padding: .8rem 1rem; border-radius: .6rem; }
 .site-skip-link:focus { transform: none; color: #fff; }
 #blog-site-header.site-header { position: fixed; top: var(--blog-toolbar-offset, 0px); inset-inline: 0; z-index: 1030; box-shadow: 0 3px 20px #20333e0b; }

@@ -7,7 +7,7 @@ import os
 import re
 import stat
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
@@ -25,6 +25,25 @@ ASSIGNMENT = re.compile(
 QUERY_SECRET = re.compile(
     r"(?i)([?&](?:[\w-]*(?:token|secret|password|key)|code|signature|auth)\s*=)[^&#\s\"']+"
 )
+ISO_TIMESTAMP = re.compile(
+    r"^\[?(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}:\d{2}"
+    r"(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)"
+)
+NGINX_TIMESTAMP = re.compile(
+    r"\[(\d{2})/([A-Za-z]{3})/(\d{4}):(\d{2}:\d{2}:\d{2}) ([+-]\d{4})\]"
+)
+REDIS_TIMESTAMP = re.compile(
+    r"^\d+:[A-Z] (\d{1,2}) ([A-Za-z]{3}) (\d{4}) "
+    r"(\d{2}:\d{2}:\d{2}(?:\.\d+)?)"
+)
+MONTHS = {
+    name: index
+    for index, name in enumerate(
+        ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+        1,
+    )
+}
 
 
 def secret_values(values):
@@ -110,6 +129,51 @@ def tail_text(payload):
     return "\n".join(
         payload.decode("utf-8", errors="replace").splitlines()[-MAX_LINES:]
     ).rstrip()
+
+
+def event_timestamp(line):
+    match = ISO_TIMESTAMP.search(line)
+    if match:
+        try:
+            return datetime.fromisoformat(
+                match.group(1).replace("/", "-").replace(",", ".")
+            ).astimezone()
+        except ValueError:
+            return None
+    match = NGINX_TIMESTAMP.search(line) or REDIS_TIMESTAMP.search(line)
+    if match and match.group(2) in MONTHS:
+        day, month, year, clock = match.groups()[:4]
+        offset = match.group(5) if match.re is NGINX_TIMESTAMP else ""
+        try:
+            return datetime.fromisoformat(
+                f"{year}-{MONTHS[month]:02}-{int(day):02}T{clock}{offset}"
+            ).astimezone()
+        except ValueError:
+            return None
+    return None
+
+
+def filter_log_text(text, lines=100, days=3, *, now=None):
+    """Keep recent dated events and their continuation lines."""
+    if days is None:
+        return "\n".join(text.splitlines()[-lines:])
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+    selected = []
+    include = False
+    found_timestamp = False
+    for line in text.splitlines():
+        timestamp = event_timestamp(line)
+        if timestamp is not None:
+            found_timestamp = True
+            include = timestamp >= cutoff
+        if include:
+            selected.append(line)
+    if not found_timestamp:
+        return (
+            "Datumov v dnevniku ni mogoče določiti. "
+            "Za prikaz izberi vsa razpoložljiva obdobja."
+        )
+    return "\n".join(selected[-lines:]) or "V izbranem obdobju ni dogodkov."
 
 
 def file_entry(identifier, title, path, secrets=()):

@@ -26,6 +26,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from admin_log_reader import (
     HOST_SNAPSHOT,
     file_entry,
+    filter_log_text,
     host_snapshot,
     secret_values,
 )
@@ -201,14 +202,35 @@ def admin_logs():
     source = next((item for item in sources if item["id"] == selected), None)
     if source is None:
         abort(400)
+    lines = request.args.get("lines", "100")
+    days = request.args.get("days", "3")
+    if lines not in {"100", "200"} or days not in {"3", "all"}:
+        abort(400)
+    status_sources = {
+        "maintenance", "cloud-encryption", "containers", "fail2ban",
+        "fail2ban-ssh", "fail2ban-app", "backups",
+    }
+    if (
+        not source["available"]
+        or source["id"] in status_sources
+        or source["text"] == "Dnevnik je prazen."
+    ):
+        system_log = "\n".join(source["text"].splitlines()[-int(lines):])
+    else:
+        system_log = filter_log_text(
+            source["text"], int(lines), None if days == "all" else 3
+        )
     response = make_response(
         render_template(
             "admin_logs.html",
             pagetitle="Sistemski dnevnik · MarinKino",
-            system_log=source["text"],
+            system_log=system_log,
             log_sources=sources,
             log_source=source,
             host_status=snapshot,
+            log_lines=lines,
+            log_days=days,
+            log_is_status=source["id"] in status_sources,
         )
     )
     response.headers["Cache-Control"] = "private, no-store"

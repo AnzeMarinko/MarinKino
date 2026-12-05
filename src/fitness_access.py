@@ -77,7 +77,7 @@ class AccessCache:
         with self.lock:
             self.entries.pop(user_id, None)
 
-    def get(self, user_id):
+    def get(self, user_id, is_admin=False):
         with self.lock:
             cached = self.entries.get(user_id)
             now = monotonic()
@@ -89,7 +89,9 @@ class AccessCache:
                 return cached[2]
             path = current_app.config.get("FITNESS_DATABASE", DEFAULT_DATABASE)
             with database(path) as connection:
-                state = read_state(connection, user_id)
+                state = read_state(
+                    connection, user_id, is_admin=is_admin
+                )
             progress = {
                 **state["plan_progress"],
                 "weighing_status": state["weighing_status"],
@@ -142,7 +144,9 @@ def init_fitness_access(app):
         progress = None
         if not night:
             try:
-                progress = access_cache().get(current_user.get_id())
+                progress = access_cache().get(
+                    current_user.get_id(), is_admin=current_user.is_admin
+                )
             except (sqlite3.Error, OSError):
                 current_app.logger.exception(
                     "Fitness access check unavailable"

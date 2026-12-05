@@ -86,8 +86,10 @@ na usmerjevalniku. Medijski podatki ostajajo zapisljivi aplikaciji zaradi
 skrbniških funkcij; zaščiti jih še z verzioniranimi kopijami oziroma posnetki. Dockerjeve tabele se ne brišejo. Spletni Fail2Ban
 jaili uporabljajo `DOCKER-USER`; SSH uporablja `INPUT`. To predpostavlja
 Dockerjev običajni iptables backend. Pri prehodu na native nftables backend
-prilagodi tudi Fail2Ban akcije. Stabilni `server.log` se rotira v aplikaciji,
-Nginxovi dnevniki z logrotate.
+prilagodi tudi Fail2Ban akcije. Produkcija zapisuje v `production.log`, razvoj
+v `development.log`. Stabilni `server.log` ostaja vir Fail2Ban in prejema
+produkcijske dogodke zavrnjenih prijav; stare zapise pred ločitvijo ohrani.
+Aplikacijski dnevniki se rotirajo v aplikaciji, Nginxovi z logrotate.
 
 ## Cron in posodobitve
 
@@ -199,7 +201,12 @@ Root-owned `export_admin_logs.py` vsako minuto objavi atomski pregled v
 mapo prek priklopa samo za branje; nima dostopa do Docker socketa, sistemskih
 dnevniških map gostitelja, celotnega stanja nadgradenj ali ključa za kopije.
 Priprava pregleda ima zaklep, časovne omejitve ukazov in omejitve izpisa.
-Posamezen dnevnik je omejen na 200 vrstic oziroma 64 KiB. Znane skrivnosti
+Privzeti prikaz vsebuje največ 100 vrstic iz zadnjih 72 ur; izbira omogoča
+do 200 vrstic in celotno razpoložljivo obdobje. Posamezen vir je omejen na
+200 vrstic oziroma 64 KiB zadnje aktivne datoteke; rotirane datoteke niso
+vključene. Dogodki brez prepoznavnega datuma pred prvim časovnim žigom so
+pri časovnem filtru izpuščeni; izhodi o trenutnem stanju niso časovni dnevniki.
+Znane skrivnosti
 iz konfiguracije, prepoznana gesla, žetoni in obnovitvene povezave se skrijejo.
 To ne nadomesti pravila, da se skrivnosti sploh ne zapisujejo v dnevnike.
 

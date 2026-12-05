@@ -180,16 +180,24 @@
     .music-app-container .album-expand-icon { transition: none; }
 }
 
-/* Leave room for browsing on short phones, including the original iPhone SE. */
-@media (max-width: 812px) and (max-height: 740px), (max-width: 380px) {
-    .music-app-container { padding: .5rem; gap: .4rem; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+@media (max-width: 812px) {
+    .music-app-container { grid-template-rows: auto minmax(0, 1fr); }
     .music-app-container[data-audio-view]:has(.audio-private-details[open]),
     .music-app-container[data-audio-view]:has(#trackSelectionToolbar:not([hidden])) { height: calc(100dvh - var(--audio-header-height, 65px)); grid-template-rows: auto minmax(0, 1fr); }
     .music-app-container.radio-stories-page .browser-toggle { display: flex !important; }
     .music-app-container .player-toggle { display: block; }
+    .music-app-container:not(.radio-stories-page) .albums-section,
+    .music-app-container:not(.radio-stories-page) .tracks-section { display: none; }
+    .music-app-container:not(.radio-stories-page) .albums-section.active,
+    .music-app-container:not(.radio-stories-page) .tracks-section.active { display: flex; }
     .music-app-container[data-audio-view="player"] #browser,
     .music-app-container[data-audio-view]:not([data-audio-view="player"]) #player { display: none; }
     .music-app-container[data-audio-view="player"] .player-section { overflow-y: auto; }
+}
+
+/* Leave room for browsing on short phones, including the original iPhone SE. */
+@media (max-width: 812px) and (max-height: 740px), (max-width: 380px) {
+    .music-app-container { padding: .5rem; gap: .4rem; min-height: 0; }
     .audio-page-heading { padding: 0 .2rem; }
     .audio-page-heading h1 { font-size: 1.15rem; margin: .1rem 0; }
     .audio-eyebrow { display: none; }

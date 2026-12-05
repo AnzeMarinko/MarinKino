@@ -18,7 +18,8 @@ def installed_app():
     playwright = pytest.importorskip("playwright.sync_api")
     app = Flask(__name__, static_folder=str(ROOT / "src/static"))
     state = {
-        "version": "first", "offline": False, "checks": 0, "editor": False
+        "version": "first", "offline": False, "checks": 0, "editor": False,
+        "music": False,
     }
 
     @app.get("/")
@@ -32,9 +33,11 @@ def installed_app():
             <main id="main-content">
             <form {% if editor %}id="blogEditorForm"{% endif %}>
             <input name="setting"></form>
+            {% if music %}<div class="music-app-container"><audio></audio></div>{% endif %}
             <video></video></main></body></html>""",
             version=state["version"],
             editor=state["editor"],
+            music=state["music"],
         )
 
     @app.get("/theme.css")
@@ -54,7 +57,10 @@ def installed_app():
     thread.start()
     try:
         with playwright.sync_playwright() as runtime:
-            browser = runtime.chromium.launch()
+            executable = os.environ.get("MARINKINO_BROWSER_EXECUTABLE")
+            browser = runtime.chromium.launch(
+                **({"executable_path": executable} if executable else {})
+            )
             yield browser, f"http://127.0.0.1:{server.server_port}", state
             browser.close()
     finally:
@@ -113,18 +119,20 @@ def test_blog_edits_survive_resume_until_explicit_update(installed_app):
     page.close()
 
 
-def test_reader_form_defers_reload_without_update_notice(installed_app):
+def test_edited_form_shows_update_notice_instead_of_staying_stale(installed_app):
     browser, url, state = installed_app
     page = open_installed(browser, url)
     page.locator("input").fill("Reader comment")
     state["version"] = "second"
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    page.wait_for_timeout(500)
-    assert page.locator("#app-update-notice").count() == 0
+    page.locator("#app-update-notice").wait_for()
+    assert "shrani spremembe obrazca" in page.locator(
+        "#app-update-notice"
+    ).inner_text()
     assert page.locator("input").input_value() == "Reader comment"
     assert page.locator("body").get_attribute("data-version") == "first"
-    page.reload()
-    assert page.locator("body").get_attribute("data-version") == "second"
+    page.get_by_role("button", name="Posodobi").click()
+    page.wait_for_function("document.body.dataset.version === 'second'")
     page.close()
 
 
@@ -141,6 +149,23 @@ def test_playback_defers_reload_quietly_until_movie_ends(installed_app):
     page.evaluate("""const video = document.querySelector('video');
         Object.defineProperty(video, 'paused', {value: true});
         video.dispatchEvent(new Event('ended'));""")
+    page.wait_for_function("document.body.dataset.version === 'second'")
+    page.close()
+
+
+def test_iphone_music_playback_offers_explicit_update(installed_app):
+    browser, url, state = installed_app
+    state["music"] = True
+    page = open_installed(browser, url, "ios")
+    page.evaluate("""Object.defineProperty(document.querySelector('audio'),
+        'paused', {value: false, configurable: true})""")
+    state["version"] = "second"
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    notice = page.locator("#app-update-notice")
+    notice.wait_for()
+    assert "prekine predvajanje glasbe" in notice.inner_text()
+    assert page.locator("body").get_attribute("data-version") == "first"
+    notice.get_by_role("button", name="Posodobi").click()
     page.wait_for_function("document.body.dataset.version === 'second'")
     page.close()
 

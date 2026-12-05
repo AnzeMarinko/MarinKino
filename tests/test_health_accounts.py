@@ -32,6 +32,8 @@ def test_regular_health_access_and_owner_isolation(ui):
         ).status_code
         == 200
     )
+    assert state(ui)["profile"]["sex"] == "female"
+    assert state(ui)["profile"]["birth_month"] == "1990-04"
     record = create(ui, "activities", kind="strength", load_kg=17.5)
     plan = create(ui, "plan", kind="strength", date="2026-10-14")
     first_id = ui.app.config["USER_ID"]
@@ -225,10 +227,12 @@ def test_browser_private_health_profile_and_weights(ui, browser):
     ).first.click()
     expect(page.locator("#fitness-reference")).to_contain_text("59,9–81 kg")
     assert state(ui)["profile"]["birth_month"] == "1990-04"
+    assert state(ui)["profile"]["sex"] == "female"
     page.reload()
     page.get_by_role("tab", name="Nastavitve", exact=True).click()
     expect(page.locator("#fitness-birth-year")).to_have_value("1990")
     expect(page.locator("#fitness-birth-month-select")).to_have_value("04")
+    expect(page.locator("#fitness-sex")).to_have_value("female")
     for width in (320, 390, 1280):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate(
@@ -263,7 +267,7 @@ def test_health_requests_are_excluded_from_statistics_and_referrers(ui):
 
     assert ui.client.get("/health").status_code == 200
     response = ui.client.get("/health/data")
-    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert response.headers["Referrer-Policy"] == "same-origin"
     assert not redis.mock_calls
     from bs4 import BeautifulSoup
 
@@ -272,6 +276,63 @@ def test_health_requests_are_excluded_from_statistics_and_referrers(ui):
         form.get("method") == "post"
         for form in page.select(".health-page form")
     )
+
+
+def test_https_health_profile_requires_same_origin_referrer(ui, caplog):
+    from bs4 import BeautifulSoup
+
+    ui.app.config["WTF_CSRF_ENABLED"] = True
+    origin = "https://example.test"
+    page = ui.client.get("/health", base_url=origin)
+    assert page.headers["Referrer-Policy"] == "same-origin"
+    token = BeautifulSoup(page.text, "html.parser").select_one(
+        'meta[name="csrf-token"]'
+    )["content"]
+    payload = {"sex": "female", "birth_month": "1996-07"}
+    headers = {"X-CSRFToken": token}
+
+    missing = ui.client.put(
+        "/health/profile", base_url=origin, json=payload, headers=headers
+    )
+    assert missing.status_code == 400
+    assert "manjka podatek o izvoru" in missing.json["error"]
+    assert "reason=missing_referrer" in caplog.text
+    assert "1996-07" not in caplog.text and "female" not in caplog.text
+
+    headers["Referer"] = "https://attacker.invalid/health"
+    rejected = ui.client.put(
+        "/health/profile", base_url=origin, json=payload, headers=headers
+    )
+    assert rejected.status_code == 400
+    assert "izvor zahteve se ne ujema" in rejected.json["error"]
+
+    headers["Referer"] = origin + "/health"
+    invalid = ui.client.put(
+        "/health/profile",
+        base_url=origin,
+        json=payload,
+        headers={**headers, "X-CSRFToken": "invalid"},
+    )
+    assert invalid.status_code == 400
+    assert "Varnostni žeton" in invalid.json["error"]
+    assert "reason=invalid_token" in caplog.text
+
+    saved = ui.client.put(
+        "/health/profile", base_url=origin, json=payload, headers=headers
+    )
+    assert saved.status_code == 200
+    assert saved.json["profile"]["sex"] == "female"
+    assert saved.json["profile"]["birth_month"] == "1996-07"
+
+
+def test_health_validation_error_logged_without_private_values(ui, caplog):
+    response = ui.client.put(
+        "/health/profile", json={"sex": "private-invalid-value"}
+    )
+    assert response.status_code == 400
+    assert "Izberi veljaven spol" in response.json["error"]
+    assert "Health validation failed: endpoint=fitness.profile" in caplog.text
+    assert "private-invalid-value" not in caplog.text
 
 
 def test_legacy_health_routes_preserve_account_ownership(ui):

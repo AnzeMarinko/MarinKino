@@ -958,6 +958,53 @@ def test_profile_rejects_fractional_strength_goal(ui):
     )
 
 
+@pytest.mark.parametrize(
+    "field,value", [("endurance_days", 8), ("strength_days", 30)]
+)
+def test_admin_cannot_set_activity_window_over_seven_days(ui, field, value):
+    before = state(ui)["profile"]
+    response = ui.client.put("/health/profile", json={field: value})
+    assert response.status_code == 400
+    assert state(ui)["profile"] == before
+    page = ui.client.get("/health").text
+    assert (
+        'name="endurance_days" type="number" min="1" max="7"' in page
+    )
+
+
+def test_admin_profile_save_migrates_legacy_windows_and_keeps_birth_fields(ui):
+    ui.app.config["ADMIN"] = False
+    response = ui.client.put(
+        "/health/profile",
+        json={"endurance_days": 30, "strength_days": 30},
+    )
+    assert response.status_code == 200
+
+    ui.app.config["ADMIN"] = True
+    profile = state(ui)["profile"]
+    assert profile["endurance_days"] == profile["strength_days"] == 7
+    profile.update(sex="female", birth_month="1996-07")
+
+    response = ui.client.put("/health/profile", json=profile)
+    assert response.status_code == 200
+    assert response.json["profile"]["sex"] == "female"
+    assert response.json["profile"]["birth_month"] == "1996-07"
+
+
+def test_non_admin_can_set_activity_window_up_to_thirty_days(ui):
+    ui.app.config["ADMIN"] = False
+    page = ui.client.get("/health").text
+    assert (
+        'name="endurance_days" type="number" min="1" max="30"' in page
+    )
+    response = ui.client.put(
+        "/health/profile", json={"endurance_days": 30, "strength_days": 30}
+    )
+    assert response.status_code == 200
+    assert response.json["profile"]["endurance_days"] == 30
+    assert response.json["profile"]["strength_days"] == 30
+
+
 def test_private_access_and_cross_account_record_isolation(ui):
     record = create(ui, "measurements", weight_kg=80)
     response = ui.client.get("/health/data")
@@ -985,6 +1032,13 @@ def test_csrf_and_page_rendering(ui):
     assert response.status_code == 200
     assert 'href="/health" aria-current="page"' in response.text
     assert "fitness-data" in response.text
+    assert "Omejitve, ki zaklenejo dostop" in response.text
+    assert "obvezni minimum za odklep dostopa" in response.text
+    assert (
+        "Tedenska cilja za spremljanje napredka, ne omejujeta dostopa"
+        in response.text
+    )
+    assert "Njihovo nedoseganje nikoli ne zaklene dostopa" in response.text
     ui.app.config["WTF_CSRF_ENABLED"] = True
     assert ui.client.post("/health/measurements", json={}).status_code == 400
 
@@ -1230,7 +1284,9 @@ def browser(ui):
     thread.start()
     errors = []
     with sync_playwright() as playwright:
-        chromium = playwright.chromium.launch()
+        chromium = playwright.chromium.launch(
+            executable_path=os.environ.get("MARINKINO_BROWSER_EXECUTABLE")
+        )
         page = chromium.new_page(
             viewport={"width": 390, "height": 844},
             timezone_id="Europe/Ljubljana",
@@ -1431,6 +1487,190 @@ def test_browser_simple_activity_edit_delete_preserves_legacy_fields(
     page.get_by_role("button", name="Izbriši zapis", exact=True).click()
     page.locator("#fitness-delete-dialog").wait_for(state="hidden")
     assert state(ui)["activities"] == []
+
+
+@pytest.mark.parametrize(
+    ("measurements", "bounds", "expected"),
+    [
+        ([(90, 110)], (60, 80, 80, 100), {"zgornja"}),
+        ([(50, 70)], (60, 80, 80, 100), {"spodnja"}),
+        ([(50, 70), (90, 110)], (60, 80, 80, 100), {"spodnja", "zgornja"}),
+        ([(70, 90)], (60, 80, 80, 100), {"spodnja", "zgornja"}),
+        ([(90, 110)], (60, None, 80, None), {"spodnja"}),
+        ([(50, 70)], (None, 80, None, 100), {"zgornja"}),
+    ],
+)
+def test_browser_graph_desired_bounds(ui, browser, measurements, bounds, expected):
+    minimum_weight, maximum_weight, minimum_waist, maximum_waist = bounds
+    response = ui.client.put(
+        "/health/profile",
+        json={
+            "min_weight_kg": minimum_weight,
+            "max_weight_kg": maximum_weight,
+            "min_waist_cm": minimum_waist,
+            "max_waist_cm": maximum_waist,
+        },
+    )
+    assert response.status_code == 200, response.text
+    for index, (weight, waist) in enumerate(measurements):
+        create(
+            ui, "measurements", timestamp=f"2026-10-{10 + index}T12:00",
+            weight_kg=weight, waist_cm=waist,
+        )
+    page = browser.page
+    page.goto(browser.base + "/health")
+    for chart, lower, upper in (
+        ("weight", minimum_weight, maximum_weight),
+        ("waist", minimum_waist, maximum_waist),
+    ):
+        guide_titles = page.locator(f"#chart-{chart} .fitness-chart-guide title")
+        titles = guide_titles.all_text_contents()
+        assert len(titles) == len(expected)
+        assert {name for name in ("spodnja", "zgornja") if any(
+            f"Želena {name} meja" in title for title in titles
+        )} == expected
+        axis = [
+            float(text.replace(",", "."))
+            for text in page.locator(f'#chart-{chart} svg > text[x="44"]').all_text_contents()
+        ]
+        assert len(axis) == 5
+        if lower is not None and upper is not None and expected == {"zgornja"}:
+            assert min(axis) > lower
+        if lower is not None and upper is not None and expected == {"spodnja"}:
+            assert max(axis) < upper
+
+
+def test_browser_graph_bounds_follow_period_and_comparable_filter(ui, browser):
+    response = ui.client.put(
+        "/health/profile",
+        json={
+            "min_weight_kg": 60, "max_weight_kg": 80,
+            "min_waist_cm": 80, "max_waist_cm": 100,
+            "target_weight_kg": 75, "target_waist_cm": 90,
+        },
+    )
+    assert response.status_code == 200, response.text
+    for timestamp, weight, waist, standard in [
+        ("2025-01-01T12:00", 50, 70, True),
+        ("2026-10-10T12:00", 70, 90, False),
+        ("2026-10-11T12:00", 90, 110, True),
+    ]:
+        create(
+            ui, "measurements", timestamp=timestamp, weight_kg=weight,
+            waist_cm=waist, fasting=standard, morning=standard,
+            after_bowel=standard,
+        )
+    page = browser.page
+    page.goto(browser.base + "/health")
+
+    def assert_guides(expected):
+        for chart in ("weight", "waist"):
+            titles = page.locator(f"#chart-{chart} .fitness-chart-guide title").all_text_contents()
+            assert any(title.startswith("Cilj ") for title in titles)
+            assert {name for name in ("spodnja", "zgornja") if any(
+                f"Želena {name} meja" in title for title in titles
+            )} == expected
+
+    assert_guides({"spodnja", "zgornja"})
+    page.locator("#fitness-comparable").check()
+    assert_guides({"zgornja"})
+    page.locator("#fitness-period").select_option("all")
+    assert_guides({"spodnja", "zgornja"})
+    page.locator("#fitness-period").select_option("90")
+    assert_guides({"zgornja"})
+
+
+@pytest.mark.parametrize(
+    ("measurements", "expected"),
+    [
+        ([27], {"25"}),
+        ([27.5], {"25", "30"}),
+        ([28], {"30"}),
+        ([28.5, 27], {"25"}),
+        ([28.51, 27], {"25", "30"}),
+        ([31.6, 27], {"25", "30"}),
+        ([23, 27], {"25"}),
+        ([16], {"18,5"}),
+        ([40], {"30"}),
+    ],
+)
+def test_browser_bmi_relevant_reference_lines(
+    ui, browser, measurements, expected
+):
+    response = ui.client.put(
+        "/health/profile",
+        json={"height_cm": 100, "birth_month": "1990-04"},
+    )
+    assert response.status_code == 200
+    for index, value in enumerate(measurements):
+        create(
+            ui, "measurements", timestamp=f"2026-10-{10 + index}T12:00",
+            weight_kg=value,
+        )
+    page = browser.page
+    page.goto(browser.base + "/health")
+    titles = page.locator("#chart-bmi .fitness-chart-guide title").all_text_contents()
+    assert {title.split(":")[0].removeprefix("ITM ") for title in titles} == expected
+    for title in titles:
+        assert "/" in title
+    if "25" in expected:
+        assert "ITM 25: običajen / povišan" in titles
+    if "30" in expected:
+        assert "ITM 30: povišan / visok" in titles
+    for text in page.locator('#chart-bmi svg > text[text-anchor="end"]').all():
+        assert text.evaluate(
+            """el => {
+                const box = el.getBBox();
+                return box.x >= 0 && box.x + box.width <= el.ownerSVGElement.viewBox.baseVal.width;
+            }"""
+        )
+
+
+def test_browser_bmi_reference_lines_follow_filters(ui, browser):
+    response = ui.client.put(
+        "/health/profile",
+        json={"height_cm": 100, "birth_month": "1990-04"},
+    )
+    assert response.status_code == 200
+    for timestamp, value, standard in [
+        ("2025-01-01T12:00", 28.6, True),
+        ("2026-10-10T12:00", 28.6, False),
+        ("2026-10-11T12:00", 27, True),
+    ]:
+        create(
+            ui, "measurements", timestamp=timestamp, weight_kg=value,
+            fasting=standard, morning=standard, after_bowel=standard,
+        )
+    page = browser.page
+    page.goto(browser.base + "/health")
+
+    def values():
+        titles = page.locator("#chart-bmi .fitness-chart-guide title").all_text_contents()
+        return {title.split(":")[0].removeprefix("ITM ") for title in titles}
+
+    assert values() == {"25", "30"}
+    page.locator("#fitness-comparable").check()
+    assert values() == {"25"}
+    page.locator("#fitness-period").select_option("all")
+    assert values() == {"25", "30"}
+    page.locator("#fitness-period").select_option("90")
+    assert values() == {"25"}
+
+
+@pytest.mark.parametrize("birth_month", [None, "2008-10"])
+def test_browser_bmi_adult_lines_require_known_adult_age(
+    ui, browser, birth_month
+):
+    response = ui.client.put(
+        "/health/profile",
+        json={"height_cm": 100, "birth_month": birth_month},
+    )
+    assert response.status_code == 200
+    create(ui, "measurements", weight_kg=27)
+    page = browser.page
+    page.goto(browser.base + "/health")
+    assert page.locator("#chart-bmi circle").count() == 1
+    assert page.locator("#chart-bmi .fitness-chart-guide").count() == 0
 
 
 def test_browser_graphs_with_data_and_unknown_conditions(ui, browser):

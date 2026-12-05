@@ -277,11 +277,14 @@ def validate_profile(data, is_admin=False):
         "endurance_days",
         "strength_days",
     ):
+        maximum = 7 if is_admin and key.endswith("days") else (
+            30 if key.endswith("days") else 100
+        )
         value = number(
             data.get(key, 7 if key.endswith("days") else 1),
             key,
             1,
-            30 if key.endswith("days") else 100,
+            maximum,
         )
         if value is None or value != int(value):
             raise ValidationError(
@@ -599,7 +602,7 @@ def plan_progress(state):
     }
 
 
-def read_state(connection, user_id, plan_start=None):
+def read_state(connection, user_id, plan_start=None, is_admin=False):
     profile = connection.execute(
         "SELECT payload FROM fitness_profiles WHERE user_id = ?", (user_id,)
     ).fetchone()
@@ -644,6 +647,17 @@ def read_state(connection, user_id, plan_start=None):
         "strength_days": 7,
         **profile,
     }
+    if is_admin:
+        restricted_profile = {
+            key: min(profile[key], 7)
+            for key in ("endurance_days", "strength_days")
+        }
+        if any(profile[key] != value for key, value in restricted_profile.items()):
+            profile.update(restricted_profile)
+            connection.execute(
+                "UPDATE fitness_profiles SET payload = ? WHERE user_id = ?",
+                (json.dumps(profile), user_id),
+            )
     materialize_schedule(connection, user_id, plan_start)
     state = {"profile": profile, **{key: [] for key in COLLECTIONS}}
     for row in connection.execute(

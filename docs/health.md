@@ -7,7 +7,8 @@ exactly the same account ownership checks.
 Each journal belongs to the authenticated account. Requests cannot select another
 owner, including administrator requests. Profile updates, record edits/deletes,
 and plan completion all use that owner. Health responses use `private, no-store`,
-`noindex, nofollow`, and `no-referrer`. Health routes are excluded from request
+`noindex, nofollow`, and `same-origin` referrer policy. Same-origin requests
+include a referrer for HTTPS CSRF checks; external sites receive none. Health routes are excluded from request
 statistics and the browser identifier script. Forms use POST rather than placing
 personal fields in URLs if JavaScript is unavailable.
 
@@ -34,7 +35,11 @@ formed by extending nearly full-day schedules to include the default window.
 Birth information is stored as YYYY-MM only. Age is recalculated by month; no
 exact birthday or permanently stored age is required. BMI reference bands are
 shown for ages 20 and above, using CDC adult categories converted through height
-squared. NICE waist/height references are population screening aids, not personal
+squared. The BMI chart shows the boundary nearest the latest displayed
+measurement, plus boundaries crossed or approached closer than 5% of the
+boundary value by the displayed history. The period and comparable-measurement filters apply to this
+selection. BMI boundaries are not shown when adult age is unknown or under 20.
+NICE waist/height references are population screening aids, not personal
 prescriptions; the page explains limitations for children, older adults,
 pregnancy, and BMI of 35 or more. Previews calculate locally and do not save until
 the user submits. External references and exercise videos receive no profile parameters.

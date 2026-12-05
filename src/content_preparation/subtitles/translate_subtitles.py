@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import gemini_srt_translator as gst
 from langdetect import detect
 
 from ..helpers import remove
+from .rolling_captions import clean_rolling_srt
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +35,32 @@ def detect_srt_lang(input_srt_file):
     # Zaznaj jezik podnapisov
     detected_lang = detect(tekst)
     return detected_lang, tekst
+
+
+def build_description(folder):
+    parts = [
+        "Filmski podnapisi. Naravna pogovorna knjižna slovenščina, "
+        "pravilni skloni in spol, dosledno tikanje ali vikanje glede "
+        "na odnos med osebami. Lastnih imen ne prevajaj."
+    ]
+    try:
+        with open(Path(folder) / "readme.json", encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        return parts[0]
+
+    title = meta.get("OriginalTitle") or meta.get("Title")
+    if title:
+        year = f" ({meta['Year']})" if meta.get("Year") else ""
+        parts.append(f"Film: {title}{year}.")
+    if meta.get("Genres"):
+        parts.append(f"Žanr: {', '.join(meta['Genres'])}.")
+    if meta.get("Players"):
+        parts.append(f"Igralci: {', '.join(meta['Players'])}.")
+    plot = meta.get("Plot")
+    if plot:
+        parts.append(f"Vsebina: {plot}")
+    return " ".join(parts)
 
 
 def translate(
@@ -68,7 +96,16 @@ def translate(
                 )
             )
             gst.output_file = output_srt_file
+            gst.model_name = "gemini-3.5-flash"
+            gst.batch_size = 100
+            gst.context_size = 50
+            gst.thinking_level = "low"
+            gst.streaming = False
+            gst.skip_upgrade = True
+            gst.description = build_description(Path(input_srt_file).parent)
 
+            if clean_rolling_srt(input_srt_file):
+                log.info("🧹 Odstranjeni ponovljeni (drseči) napisi.")
             gst.translate()
             os.rename(
                 input_srt_file,

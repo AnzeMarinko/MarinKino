@@ -91,21 +91,21 @@
       </fieldset>
       <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
       <fieldset class="fitness-settings-group">
-        <legend>Aktivnost in omejitve dostopa</legend>
-        <label class="form-label" for="fitness-enforce">Zaklep ob neopravljeni aktivnosti</label><select id="fitness-enforce" name="enforce_activity" class="form-select" {% if activity_required %}disabled{% endif %}><option value="false">Ne, samo spremljanje</option><option value="true" {% if activity_required %}selected{% endif %}>Da, zahtevaj spodnja minimuma</option></select>
-        <p class="form-text">{% if activity_required %}Za skrbnika je omejitev obvezna. {% endif %}Pri vključeni omejitvi dostop zaklene tudi tehtanje, starejše od dveh mesecev. Zdravje in nastavitve ostanejo dostopni.</p>
+        <legend>Omejitve, ki zaklenejo dostop</legend>
+        <p class="admin-notice"><strong>Omejitev dostopa:</strong> {% if activity_required %}Skrbniku je zaklep vedno vključen. Če ne izpolniš katerega od spodnjih minimumov, se dostop do ostalih vsebin zaklene. Zahtevana je vsaj 1 izvedba vsake vrste v največ 7 dneh.{% else %}Če izbereš »Da«, se dostop do ostalih vsebin zaklene, dokler ne izpolniš obeh spodnjih minimumov. Izbira »Ne« pomeni samo spremljanje; dostop ostane odprt.{% endif %} Pri vključenem zaklepu se lahko zaklene tudi dostop, če je tehtanje starejše od dveh mesecev. Zdravje in nastavitve ostanejo dostopni.</p>
+        <label class="form-label" for="fitness-enforce">Zakleni dostop, če minimumi niso doseženi</label><select id="fitness-enforce" name="enforce_activity" class="form-select" {% if activity_required %}disabled{% endif %}><option value="false">Ne — samo spremljanje, dostop ostane odprt</option><option value="true" {% if activity_required %}selected{% endif %}>Da — zakleni ostale vsebine do izpolnitve minimumov</option></select>
         <div class="fitness-settings-columns">
           {% for group, label in [('endurance', 'Tek ali kolesarjenje'), ('strength', 'Uteži ali kardio')] %}
-          <fieldset class="fitness-goal-fields"><legend>{{ label }} · minimum za dostop</legend><div class="fitness-form-grid">
+          <fieldset class="fitness-goal-fields"><legend>{{ label }} · obvezni minimum za odklep dostopa</legend><div class="fitness-form-grid">
             <div><label class="form-label" for="fitness-{{ group }}-count">Najmanj izvedb</label><input id="fitness-{{ group }}-count" name="{{ group }}_count" type="number" min="1" max="100" step="1" class="form-control" required></div>
-            <div><label class="form-label" for="fitness-{{ group }}-days">V zadnjih dneh</label><input id="fitness-{{ group }}-days" name="{{ group }}_days" type="number" min="1" max="30" step="1" class="form-control" required></div>
+            <div><label class="form-label" for="fitness-{{ group }}-days">V zadnjih dneh</label><input id="fitness-{{ group }}-days" name="{{ group }}_days" type="number" min="1" max="{{ 7 if activity_required else 30 }}" step="1" class="form-control" required></div>
           </div></fieldset>
           {% endfor %}
         </div>
-        <div class="fitness-weekly-settings"><h3>Tedenska cilja za spremljanje napredka</h3><div class="fitness-settings-columns">
+        <div class="fitness-weekly-settings"><h3>Tedenska cilja za spremljanje napredka, ne omejujeta dostopa</h3><div class="fitness-settings-columns">
           <div><label class="form-label" for="fitness-aerobic-goal">Tek ali kolesarjenje (min/7 dni)</label><input id="fitness-aerobic-goal" name="aerobic_goal" class="form-control" type="number" min="1" max="3000" step="1" required></div>
           <div><label class="form-label" for="fitness-strength-goal">Moč ali kardio (vadb/7 dni)</label><input id="fitness-strength-goal" name="strength_goal" class="form-control" type="number" min="1" max="100" step="1" required></div>
-        </div><p class="form-text">Dostop določata zgornja minimuma. Tedenska cilja služita prikazu napredka.</p></div>
+        </div><p class="form-text">Ti cilji prikazujejo napredek. Njihovo nedoseganje nikoli ne zaklene dostopa; to lahko storijo samo zgornji obvezni minimumi.</p></div>
       </fieldset>
       <div class="fitness-profile-actions"><button type="submit" class="btn btn-primary">Shrani nastavitve</button></div>
       <p class="admin-notice" data-form-error role="alert" hidden></p>

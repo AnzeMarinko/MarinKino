@@ -76,7 +76,9 @@ Preveri poštnega ponudnika in dnevnik. Pri ponovitvi navadne napake se
 - **E-pošta:** izberi prejemnike in predlogo, preglej vsebino in potrdi
   pošiljanje. Oddaja v vrsto še ni potrdilo o dostavi.
 - **Dnevniki:** lokalno iskanje zoži že naložene vrstice; gumb za zadnji
-  dogodek premakne prikaz na konec. Ne preiskuje celotne zgodovine na disku.
+  dogodek premakne prikaz na konec. Privzeto se prikaže do 100 vrstic iz
+  zadnjih treh dni; za več izberi 200 vrstic ali vse razpoložljivo obdobje.
+  Iskanje ne preiskuje celotne zgodovine na disku.
 - **Gibanje:** vnos in urejanje potekata v poimenovanih pogovornih oknih;
   počakaj na potrdilo shranjevanja.
 - **Zlato:** graf zunanjega ponudnika se naloži po kliku. Če ponudnik ne

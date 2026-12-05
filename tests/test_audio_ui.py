@@ -192,7 +192,7 @@ def test_browser_audio_layout_search_keyboard_and_playback(
     audio_site, browser, tmp_path
 ):
     page = browser.page
-    for width in [320, 390, 820, 1440]:
+    for width in [320, 390, 800, 820, 1440]:
         page.set_viewport_size({"width": width, "height": 844})
         for path in ["/music", "/radio-stories"]:
             page.goto(browser.base + path)
@@ -208,11 +208,11 @@ def test_browser_audio_layout_search_keyboard_and_playback(
                 page.locator('.toggle-btn[data-target="albums"]').click()
                 page.locator(".album-item").first.click()
                 page.locator('.toggle-btn[data-target="tracks"]').click()
-            if width <= 380:
+            if width <= 812:
                 assert page.locator("#player").is_hidden()
                 page.locator('.toggle-btn[data-target="player"]').click()
             assert page.locator("#player").is_visible()
-            if width <= 380:
+            if width <= 812:
                 page.locator('.toggle-btn[data-target="tracks"]').click()
             if path == "/music":
                 sub = page.locator(".album-item-after-separator")
@@ -256,7 +256,7 @@ def test_browser_audio_layout_search_keyboard_and_playback(
                 '() => document.querySelector("#playBtn")'
                 '.getAttribute("aria-label") === "Premor"'
             )
-            if width <= 380:
+            if width <= 812:
                 page.locator('.toggle-btn[data-target="player"]').click()
             assert page.locator(".album-cover").evaluate(
                 "el => getComputedStyle(el).animationName"
@@ -288,11 +288,12 @@ def test_browser_audio_layout_search_keyboard_and_playback(
 
 
 @pytest.mark.parametrize("path", ["/music", "/radio-stories"])
-def test_small_audio_player_tab_preserves_playback(audio_site, browser, path):
+@pytest.mark.parametrize("size", [(320, 568), (375, 667), (390, 844), (800, 900)])
+def test_small_audio_player_tab_preserves_playback(audio_site, browser, path, size):
     from playwright.sync_api import expect
 
     page = browser.page
-    page.set_viewport_size({"width": 320, "height": 568})
+    page.set_viewport_size(dict(zip(("width", "height"), size)))
     page.goto(browser.base + path)
     if path == "/music":
         page.locator('.toggle-btn[data-target="tracks"]').click()
@@ -317,7 +318,7 @@ def test_small_audio_player_tab_preserves_playback(audio_site, browser, path):
     expect(page.locator("#browser")).to_be_visible()
     expect(player).to_be_visible()
     expect(player_tab).to_be_hidden()
-    page.set_viewport_size({"width": 320, "height": 568})
+    page.set_viewport_size(dict(zip(("width", "height"), size)))
     expect(tracks).to_be_visible()
     expect(player).to_be_hidden()
     expect(tracks_tab).to_have_attribute("aria-pressed", "true")

@@ -17,6 +17,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
+from flask_wtf.csrf import CSRFError
 
 from fitness import (
     COLLECTIONS,
@@ -54,7 +55,7 @@ def require_account():
 def private_response(response):
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "same-origin"
     if (
         request.method in ("POST", "PUT", "DELETE")
         and response.status_code < 400
@@ -65,7 +66,44 @@ def private_response(response):
 
 @fitness_bp.errorhandler(ValidationError)
 def invalid_input(error):
+    current_app.logger.warning(
+        "Health validation failed: endpoint=%s method=%s",
+        request.endpoint,
+        request.method,
+    )
     return jsonify(error=str(error)), 400
+
+
+@fitness_bp.errorhandler(CSRFError)
+def invalid_csrf(error):
+    reasons = {
+        "The referrer header is missing.": (
+            "missing_referrer",
+            "Varnostno preverjanje ni uspelo: manjka podatek o izvoru zahteve.",
+        ),
+        "The referrer does not match the host.": (
+            "referrer_mismatch",
+            "Varnostno preverjanje ni uspelo: izvor zahteve se ne ujema.",
+        ),
+        "The CSRF token has expired.": (
+            "expired_token",
+            "Varnostni žeton je potekel. Osveži stran in poskusi znova.",
+        ),
+    }
+    reason, message = reasons.get(
+        error.description,
+        (
+            "invalid_token",
+            "Varnostni žeton manjka ali ni veljaven. Osveži stran in poskusi znova.",
+        ),
+    )
+    current_app.logger.warning(
+        "Health CSRF rejected: endpoint=%s method=%s reason=%s",
+        request.endpoint,
+        request.method,
+        reason,
+    )
+    return jsonify(error=message), 400
 
 
 @fitness_bp.errorhandler(sqlite3.Error)
@@ -92,7 +130,9 @@ def body():
 @login_required
 def panel():
     with storage() as connection:
-        state = read_state(connection, current_user.get_id())
+        state = read_state(
+            connection, current_user.get_id(), is_admin=current_user.is_admin
+        )
     state["activity_required"] = current_user.is_admin
     if current_user.is_admin:
         state["profile"]["enforce_activity"] = True
@@ -121,7 +161,12 @@ def data():
         week_start(date.fromisoformat(calendar_date(start))) if start else None
     )
     with storage() as connection:
-        state = read_state(connection, current_user.get_id(), start)
+        state = read_state(
+            connection,
+            current_user.get_id(),
+            start,
+            is_admin=current_user.is_admin,
+        )
     state["activity_required"] = current_user.is_admin
     if current_user.is_admin:
         state["profile"]["enforce_activity"] = True
@@ -131,10 +176,11 @@ def data():
 
 @fitness_bp.put("/profile")
 def profile():
-    payload = validate_profile(body(), is_admin=current_user.is_admin)
+    data = body()
     with storage() as connection:
         user_id = current_user.get_id()
-        read_state(connection, user_id)
+        read_state(connection, user_id, is_admin=current_user.is_admin)
+        payload = validate_profile(data, is_admin=current_user.is_admin)
         connection.execute(
             "UPDATE fitness_profiles SET payload = ? WHERE user_id = ?",
             (json.dumps(payload), user_id),

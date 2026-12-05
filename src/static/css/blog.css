@@ -124,7 +124,7 @@
  .blog-post-featured .blog-post-image-link { min-height: auto; }
  .blog-post-featured .blog-card-image, .blog-post-featured .blog-image-placeholder { height: auto; aspect-ratio: 16 / 10; }
  .blog-post-grid { gap: .85rem; }
- .blog-post-copy { padding: 1.1rem; order: -1; }
+ .blog-post-copy { padding: 1.1rem; }
  .blog-post-featured .blog-post-copy { padding: 1.1rem; }
  .blog-post-card h3 { font-size: 1.15rem; }
  .blog-post-featured h3 { font-size: 1.6rem; }

@@ -2465,7 +2465,7 @@ function initializeBrowserToggle() {
     const tracksSection = document.getElementById("tracks");
     const workspace = document.querySelector(".music-app-container");
     const toggleButtons = document.querySelectorAll(".toggle-btn");
-    const smallScreen = window.matchMedia("(max-width: 812px) and (max-height: 740px), (max-width: 380px)");
+    const smallScreen = window.matchMedia("(max-width: 812px)");
 
     if (!albumsSection || !tracksSection || !workspace) {
         return;

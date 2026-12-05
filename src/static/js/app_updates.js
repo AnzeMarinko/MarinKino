@@ -24,20 +24,28 @@
       window.location.reload();
       return;
     }
-    // Readers and media viewers wait quietly; only blog editing needs a notice.
-    if (!document.getElementById('blogEditorForm') || !edited ||
-        document.getElementById('app-update-notice')) return;
+    const playingMusic = document.querySelector('.music-app-container') &&
+      [...document.querySelectorAll('audio')].some(media => !media.paused && !media.ended);
+    if ((!edited && !playingMusic) || document.getElementById('app-update-notice')) return;
     const notice = document.createElement('div');
     notice.id = 'app-update-notice';
-    notice.className = 'alert alert-info m-3 d-flex align-items-center gap-3 flex-wrap';
+    notice.className = 'app-update-notice alert alert-info m-3 d-flex align-items-center gap-3 flex-wrap';
     notice.setAttribute('role', 'status');
     const message = document.createElement('span');
-    message.textContent = 'Nova različica je pripravljena. Pred posodobitvijo shrani spremembe objave.';
+    message.textContent = edited
+      ? document.getElementById('blogEditorForm')
+        ? 'Nova različica je pripravljena. Pred posodobitvijo shrani spremembe objave.'
+        : 'Nova različica je pripravljena. Pred posodobitvijo dokončaj ali shrani spremembe obrazca.'
+      : 'Nova različica je pripravljena. Posodobitev prekine predvajanje glasbe.';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-sm btn-primary';
     button.textContent = 'Posodobi';
-    button.addEventListener('click', () => window.location.reload());
+    button.addEventListener('click', () => {
+      if (document.querySelector('form[aria-busy="true"]')) return;
+      reloading = true;
+      window.location.reload();
+    });
     notice.append(message, button);
     (document.getElementById('main-content') || document.body).prepend(notice);
   }
@@ -85,5 +93,6 @@
   for (const event of ['pageshow', 'focus', 'online']) {
     window.addEventListener(event, schedule);
   }
+  window.setInterval(schedule, 5 * 60 * 1000);
   schedule();
 })();
