@@ -29,7 +29,7 @@ def read_subtitle(path):
         return content
 
 
-def convert_srt_to_vtt(srt_path):
+def convert_srt_to_vtt(srt_path, *, overwrite=False):
     source = Path(srt_path)
     target = source.with_suffix(".vtt")
     content = read_subtitle(source)
@@ -39,7 +39,7 @@ def convert_srt_to_vtt(srt_path):
     converted = "WEBVTT\n\n" + "".join(
         line.replace(",", ".") if "-->" in line else line for line in lines
     )
-    if target.exists():
+    if target.exists() and not overwrite:
         existing = target.read_bytes()
         complete = converted.encode("utf-8")
         # Older failed conversions could leave a valid-looking partial file.

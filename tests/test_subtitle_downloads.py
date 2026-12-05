@@ -1,15 +1,19 @@
 """Normalize local subtitles before requesting only missing languages."""
 
+import importlib
 import io
+import json
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from gemini_srt_translator.session import SubtitleSession
 
 from content_preparation import subtitle_inventory as inventory
 from content_preparation import subtitles
+from content_preparation.subtitle_encoding import convert_srt_to_vtt
 from content_preparation.subtitles import download_subtitles as download
 
 
@@ -284,6 +288,115 @@ def test_legacy_translation_preserves_downloaded_marker_and_vtt_pair(
     assert (tmp_path / "subtitles-SloSubs-auto.srt").exists()
     subtitles.rescale_subtitles.assert_called_once()
     network.assert_not_called()
+
+
+def test_legacy_preparation_resumes_before_normalizing(tmp_path, monkeypatch):
+    source = put(tmp_path, "film.en.srt", "original")
+    output = put(tmp_path, "subtitles-SloSubs-auto.srt", "partial")
+    progress = put(
+        tmp_path,
+        "film.en.progress",
+        json.dumps(
+            {"input_file": str(source), "output_file": str(output), "line": 1}
+        ),
+    )
+    monkeypatch.setattr(subtitles, "extract_audio", Mock())
+    monkeypatch.setattr(subtitles, "get_subtitles", Mock())
+
+    def resume(path):
+        assert path == str(source)
+        assert source.exists() and output.exists() and progress.exists()
+        progress.unlink()
+        return {"input_language": "en"}
+
+    monkeypatch.setattr(subtitles, "translate", resume)
+    subtitles.prepare_subtitles(
+        tmp_path,
+        tmp_path / "movie.mp4",
+        SimpleNamespace(title="Film", year="2025", imdb_id="tt1234567"),
+    )
+    assert (tmp_path / "subtitles-enSubs.srt").exists()
+    subtitles.get_subtitles.assert_not_called()
+
+
+def test_translation_resumes_progress_and_updates_partial_vtt(
+    tmp_path, monkeypatch
+):
+    module = importlib.import_module(
+        "content_preparation.subtitles.translate_subtitles"
+    )
+    source = put(
+        tmp_path,
+        "subtitles-enSubs.srt",
+        "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"
+        "2\n00:00:03,000 --> 00:00:04,000\nWorld\n",
+    )
+    output = put(
+        tmp_path,
+        "subtitles-SloSubs-auto.srt",
+        "1\n00:00:01,000 --> 00:00:02,000\nŽivjo\n\n"
+        "2\n00:00:03,000 --> 00:00:04,000\nWorld\n",
+    )
+    progress = put(
+        tmp_path,
+        "subtitles-enSubs.progress",
+        json.dumps(
+            {"input_file": str(source), "output_file": str(output), "line": 2}
+        ),
+    )
+    vtt = Path(convert_srt_to_vtt(output))
+    monkeypatch.setattr(module, "detect_srt_lang", lambda _path: ("en", ""))
+    monkeypatch.setattr(
+        SubtitleSession, "_prepare_media_inputs", lambda _self: None
+    )
+    clean = Mock(side_effect=AssertionError("must preserve source"))
+    monkeypatch.setattr(module, "clean_rolling_srt", clean)
+
+    def resume():
+        assert module.gst.input_file == str(source)
+        assert module.gst.resume is True
+        session = SubtitleSession(
+            input_file=module.gst.input_file,
+            output_file=module.gst.output_file,
+            resume=module.gst.resume,
+        )
+        assert session.current_line == 2
+        assert session.translated_subtitles[0].content == "Živjo"
+        output.write_text(
+            output.read_text(encoding="utf-8").replace("World", "Svet"),
+            encoding="utf-8",
+        )
+        progress.unlink()
+
+    monkeypatch.setattr(module.gst, "translate", resume)
+    result = module.translate(str(source))
+
+    assert result["output_file"] == str(output)
+    assert "Svet" in vtt.read_text(encoding="utf-8")
+    assert "World" not in vtt.read_text(encoding="utf-8")
+    clean.assert_not_called()
+
+
+def test_progress_with_missing_partial_output_is_rejected(tmp_path):
+    module = importlib.import_module(
+        "content_preparation.subtitles.translate_subtitles"
+    )
+    source = put(tmp_path, "subtitles-enSubs.srt", "original")
+    put(
+        tmp_path,
+        "subtitles-enSubs.progress",
+        json.dumps(
+            {
+                "input_file": str(source),
+                "output_file": str(tmp_path / "subtitles-SloSubs-auto.srt"),
+                "line": 2,
+            }
+        ),
+    )
+
+    with pytest.raises(ValueError, match="Delni prevod"):
+        module.find_translation_progress(tmp_path)
+    assert source.read_text() == "original"
 
 
 def test_prepare_subtitles_requests_series_episode_metadata(

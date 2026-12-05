@@ -45,7 +45,7 @@ def sections(ui):
     app.add_url_rule(
         "/",
         "home",
-        lambda: render_template("index.html", pagetitle="MarinKino", **stats),
+        lambda: render_template("index.html", pagetitle="MarinKino", stats=stats),
     )
     log_path = ui.files / "system.log"
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -141,10 +141,13 @@ def test_home_links_and_statistics_render_without_javascript(sections):
     assert "360 skladb" in html
     assert 'class="home-balance"' in html
     assert 'href="/account/settings#usage-title"' in html
+    assert 'href="/health"' in html
     assert "Razgibaj svoj dan" in html
-    with sections.app.test_request_context("/"):
-        html = render_template("index.html")
-    assert "0 filmov" in html
+    assert "Za skrbnika je nočni zaklep obvezen." in html
+    sections.app.config["ADMIN"] = False
+    html = sections.client.get("/").text
+    assert "Če želiš omejiti nočno uporabo" in html
+    assert "Izberi samo spremljanje" in html
 
 
 def test_browser_home_and_admin_tabs_responsive(sections, browser):
@@ -168,8 +171,10 @@ def test_browser_home_and_admin_tabs_responsive(sections, browser):
                     full_page=True,
                 )
     page.goto(browser.base + "/")
+    assert page.get_by_role("heading", name="Bog daj, test-admin!").is_visible()
+    assert page.locator(".home-feature, .home-card").count() == 8
     page.get_by_role("link", name="Razišči vsebine").click()
-    assert page.locator("#home-explore-title").is_visible()
+    assert page.locator("#welcome-explore-title").is_visible()
 
 
 def test_browser_gold_failure_and_retry(sections, browser):

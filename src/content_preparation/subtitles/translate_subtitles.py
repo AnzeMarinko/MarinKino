@@ -5,16 +5,71 @@ from pathlib import Path
 
 import chardet
 import gemini_srt_translator as gst
+import pysrt
 from langdetect import detect
 
 from ..helpers import remove
-from .rolling_captions import clean_rolling_srt
+from ..subtitle_encoding import convert_srt_to_vtt
+from .rolling_captions import _srt_to_vtt_content, clean_rolling_srt
 
 log = logging.getLogger(__name__)
 
 GEMINI_API_KEY = os.getenv("GEMINI_TOKEN")
 
 gst.gemini_api_key = GEMINI_API_KEY
+
+
+def find_translation_progress(folder):
+    """Find an unfinished Slovenian translation and its original input path."""
+    folder = Path(folder).resolve()
+    matches = []
+    for progress in sorted(folder.glob("*.progress")):
+        try:
+            data = json.loads(progress.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ValueError(
+                f"Napredka {progress.name} ni mogoče prebrati."
+            ) from error
+        if not isinstance(data, dict):
+            raise ValueError(f"Neveljavna datoteka napredka: {progress.name}.")
+        output = data.get("output_file")
+        if not isinstance(output, str):
+            raise ValueError(f"Manjka izhod v datoteki {progress.name}.")
+        if Path(output).name.lower() != "subtitles-slosubs-auto.srt":
+            continue
+        source = data.get("input_file")
+        line = data.get("line")
+        if (
+            not isinstance(source, str)
+            or not isinstance(line, int)
+            or isinstance(line, bool)
+            or line < 1
+            or Path(source).resolve().parent != folder
+            or Path(source).resolve().with_suffix(".progress") != progress
+            or Path(output).resolve() != folder / "subtitles-SloSubs-auto.srt"
+        ):
+            raise ValueError(
+                f"Neveljaven napredek prevajanja: {progress.name}."
+            )
+        if not Path(source).is_file():
+            raise ValueError(
+                f"Izvirnik za {progress.name} ne obstaja: {source}"
+            )
+        if line > 1:
+            if not Path(output).is_file():
+                raise ValueError(
+                    f"Delni prevod za {progress.name} ne obstaja."
+                )
+            original = pysrt.open(source, encoding="utf-8")
+            translated = pysrt.open(output, encoding="utf-8")
+            if len(original) != len(translated) or line > len(original):
+                raise ValueError(
+                    f"Podnapisi se ne ujemajo z napredkom {progress.name}."
+                )
+        matches.append((source, line))
+    if len(matches) > 1:
+        raise ValueError(f"Več nedokončanih prevodov v {folder}.")
+    return matches[0] if matches else None
 
 
 def detect_srt_lang(input_srt_file):
@@ -55,8 +110,6 @@ def build_description(folder):
         parts.append(f"Film: {title}{year}.")
     if meta.get("Genres"):
         parts.append(f"Žanr: {', '.join(meta['Genres'])}.")
-    if meta.get("Players"):
-        parts.append(f"Igralci: {', '.join(meta['Players'])}.")
     plot = meta.get("Plot")
     if plot:
         parts.append(f"Vsebina: {plot}")
@@ -68,10 +121,20 @@ def translate(
     target_language="sl",
     target_language_short_name="Slo",
     target_language_long_name="Slovenian",
-    retry=1,
+    retry=3,
 ):
     try:
+        progress = find_translation_progress(Path(input_srt_file).parent)
+        if progress and progress[0] != input_srt_file:
+            raise ValueError(
+                "Pot izvirnika se ne ujema s shranjenim napredkom."
+            )
         detected_lang, tekst = detect_srt_lang(input_srt_file)
+        if progress and detected_lang == target_language:
+            raise ValueError(
+                "Jezik izvirnika se ujema s ciljnim jezikom; "
+                "preveri shranjeni napredek."
+            )
         if detected_lang == target_language:
             log.info("✅ Podnapisi so že v ciljnem jeziku.")
             output_srt_file = input_srt_file.replace(
@@ -96,17 +159,49 @@ def translate(
                 )
             )
             gst.output_file = output_srt_file
-            gst.model_name = "gemini-3.5-flash"
-            gst.batch_size = 100
+            # gst.model_name = "gemini-3.5-flash"
+            gst.batch_size = 50
             gst.context_size = 50
+            gst.max_retries = 5
+            gst.resume = True
+            gst.start_line = (
+                progress[1] if progress and progress[1] == 1 else None
+            )
             gst.thinking_level = "low"
             gst.streaming = False
             gst.skip_upgrade = True
             gst.description = build_description(Path(input_srt_file).parent)
 
-            if clean_rolling_srt(input_srt_file):
+            output_path = Path(output_srt_file)
+            vtt_path = output_path.with_suffix(".vtt")
+            update_partial_vtt = (
+                bool(progress)
+                and output_path.is_file()
+                and vtt_path.is_file()
+                and vtt_path.read_text(encoding="utf-8")
+                == _srt_to_vtt_content(output_path.read_text(encoding="utf-8"))
+            )
+            if not progress and clean_rolling_srt(input_srt_file):
                 log.info("🧹 Odstranjeni ponovljeni (drseči) napisi.")
-            gst.translate()
+
+            try:
+                gst.translate()
+            except Exception as translate_error:
+                log.warning(f"⚠️ Napaka pri prevajanju: {translate_error}")
+                if retry > 0:
+                    log.info(f"🔄 Poskus povnovnega prevajanja ({retry}/3)...")
+                    os.chmod(input_srt_file, 0o600)
+                    return translate(
+                        input_srt_file,
+                        target_language,
+                        target_language_short_name,
+                        target_language_long_name,
+                        retry=retry - 1,
+                    )
+                else:
+                    raise
+
+            convert_srt_to_vtt(output_srt_file, overwrite=update_partial_vtt)
             os.rename(
                 input_srt_file,
                 str(
@@ -128,14 +223,5 @@ def translate(
         }
 
     except Exception as e:
-        if retry:
-            os.chmod(input_srt_file, 0o600)
-            return translate(
-                input_srt_file,
-                target_language,
-                target_language_short_name,
-                target_language_long_name,
-                retry=0,
-            )
         log.error(f"❌ Napaka pri prevajanju {input_srt_file}: {e}")
         return None

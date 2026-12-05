@@ -30,6 +30,7 @@ from .subtitles import (
     translate,
 )
 from .subtitles.download_subtitles import parse_series_episode
+from .subtitles.translate_subtitles import find_translation_progress
 from .video_converter import convert_to_m3u8, convert_videos, get_videos_list
 
 log = logging.getLogger(__name__)
@@ -76,6 +77,8 @@ def _needs_alignment(folder):
 
 
 def _needs_translation(folder):
+    if find_translation_progress(folder):
+        return True
     srts = list(folder.glob("*.srt"))
     if not srts:
         return False
@@ -285,6 +288,19 @@ def step_align_subtitles(folder, video_path):
 
 def step_translate_missing_slovenian(folder):
     """KORAK 6: prevedi podnapise, kjer manjka slovenski prevod."""
+    progress = find_translation_progress(folder)
+    if progress:
+        source = progress[0]
+        if not ask_yes_no(
+            f"Nadaljujem prekinjeni prevod '{Path(source).name}'?"
+        ):
+            log.info("⏭️ Preskočeno nadaljevanje prevoda.")
+            return False
+        if not translate(source):
+            log.error("Nadaljevanje prevoda ni uspelo: %s", source)
+            return False
+        return True
+
     srts = sorted(folder.glob("*.srt"))
     if not srts or any("slosubs" in s.name.lower() for s in srts):
         return
@@ -309,6 +325,10 @@ def process_single_movie(folder):
     print(f"\n{'=' * 60}\n🎬 {folder.name}\n{'=' * 60}")
 
     original_video_count = len(get_videos_list(folder))
+    if find_translation_progress(folder):
+        if not step_translate_missing_slovenian(folder):
+            return
+
     result = step_convert_videos(folder)
     if result is None:
         return

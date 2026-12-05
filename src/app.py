@@ -101,6 +101,7 @@ limiter = Limiter(
 )
 limiter.init_app(app)
 
+
 @app.get("/csrf-token")
 def csrf_token():
     return jsonify({"csrf_token": generate_csrf()})
@@ -163,19 +164,67 @@ app.register_blueprint(seo_bp)
 
 
 ERROR_PAGES = {
-    400: ("bi-exclamation-circle", "Napačna zahteva", "Zahteve ni bilo mogoče razumeti. Osveži stran in poskusi znova."),
-    401: ("bi-person-lock", "Najprej se prijavi", "Za ogled te strani je potrebna prijava."),
-    403: ("bi-shield-lock", "Dostop ni dovoljen", "Do te strani nimaš dostopa."),
-    404: ("bi-compass", "Strani ni na spletu", "Stran, ki jo iščeš, ne obstaja ali je bila premaknjena. Preveri naslov ali se vrni na začetek."),
-    405: ("bi-slash-circle", "Dejanje ni dovoljeno", "Te strani ni mogoče odpreti na ta način."),
-    408: ("bi-hourglass-split", "Zahteva je potekla", "Povezava je trajala predolgo. Poskusi znova."),
-    413: ("bi-file-earmark-x", "Vsebina je prevelika", "Poslani podatki so preveliki."),
+    400: (
+        "bi-exclamation-circle",
+        "Napačna zahteva",
+        "Zahteve ni bilo mogoče razumeti. Osveži stran in poskusi znova.",
+    ),
+    401: (
+        "bi-person-lock",
+        "Najprej se prijavi",
+        "Za ogled te strani je potrebna prijava.",
+    ),
+    403: (
+        "bi-shield-lock",
+        "Dostop ni dovoljen",
+        "Do te strani nimaš dostopa.",
+    ),
+    404: (
+        "bi-compass",
+        "Strani ni na spletu",
+        "Stran, ki jo iščeš, ne obstaja ali je bila premaknjena. Preveri naslov ali se vrni na začetek.",
+    ),
+    405: (
+        "bi-slash-circle",
+        "Dejanje ni dovoljeno",
+        "Te strani ni mogoče odpreti na ta način.",
+    ),
+    408: (
+        "bi-hourglass-split",
+        "Zahteva je potekla",
+        "Povezava je trajala predolgo. Poskusi znova.",
+    ),
+    413: (
+        "bi-file-earmark-x",
+        "Vsebina je prevelika",
+        "Poslani podatki so preveliki.",
+    ),
     414: ("bi-link-45deg", "Naslov je predolg", "Spletni naslov je predolg."),
-    429: ("bi-hourglass-split", "Prepogosto", "Preveč zahtev v kratkem času. Počakaj trenutek in poskusi znova."),
-    500: ("bi-tools", "Nekaj je šlo narobe", "Na strežniku je prišlo do napake. Poskusi znova čez nekaj trenutkov."),
-    502: ("bi-tools", "Storitev ni dosegljiva", "Strežnik trenutno ne odgovarja. Poskusi znova čez nekaj trenutkov."),
-    503: ("bi-tools", "Storitev ni na voljo", "Stran je trenutno nedosegljiva. Poskusi znova čez nekaj trenutkov."),
-    504: ("bi-tools", "Strežnik se ne odziva", "Odgovor je trajal predolgo. Poskusi znova čez nekaj trenutkov."),
+    429: (
+        "bi-hourglass-split",
+        "Prepogosto",
+        "Preveč zahtev v kratkem času. Počakaj trenutek in poskusi znova.",
+    ),
+    500: (
+        "bi-tools",
+        "Nekaj je šlo narobe",
+        "Na strežniku je prišlo do napake. Poskusi znova čez nekaj trenutkov.",
+    ),
+    502: (
+        "bi-tools",
+        "Storitev ni dosegljiva",
+        "Strežnik trenutno ne odgovarja. Poskusi znova čez nekaj trenutkov.",
+    ),
+    503: (
+        "bi-tools",
+        "Storitev ni na voljo",
+        "Stran je trenutno nedosegljiva. Poskusi znova čez nekaj trenutkov.",
+    ),
+    504: (
+        "bi-tools",
+        "Strežnik se ne odziva",
+        "Odgovor je trajal predolgo. Poskusi znova čez nekaj trenutkov.",
+    ),
 }
 
 
@@ -237,7 +286,9 @@ def home():
             v.get("published", False) for v in load_blog_posts().values()
         )
 
-        return render_template("index.html", pagetitle="MarinKino", **stats)
+        return render_template(
+            "index.html", pagetitle="MarinKino", stats=stats
+        )
     else:
         return redirect("/blog")
 

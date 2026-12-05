@@ -211,22 +211,6 @@ def password_strength_error(password, username=""):
     return None
 
 
-def get_welcome_stats():
-    """Vrne enake osnovne statistike kot domača stran."""
-    from blueprints.blog_bp import load_blog_posts
-    from blueprints.memes_bp import available_memes
-    from blueprints.movies_bp import get_movies_statistics
-    from blueprints.music_bp import MUSIC_COUNT
-
-    stats = get_movies_statistics()
-    stats["music_count"] = MUSIC_COUNT
-    stats["memes_count"] = len(available_memes())
-    stats["blog_count"] = sum(
-        post.get("published", False) for post in load_blog_posts().values()
-    )
-    return stats
-
-
 @auth_bp.route("/login", methods=["GET", "POST"])
 @serialized_json(lambda: users_file)
 def login():
@@ -326,13 +310,7 @@ def welcome():
     if request.method == "POST":
         users[current_user.id]["first_login"] = False
         save_users()
-        return redirect(url_for("home"))
-
-    return render_template(
-        "welcome.html",
-        pagetitle="Dobrodošli v MarinKino",
-        stats=get_welcome_stats(),
-    )
+    return redirect(url_for("home"))
 
 
 @auth_bp.route("/admin/register", methods=["GET", "POST"])
@@ -694,17 +672,13 @@ def account_settings():
         elif mode == "custom":
             start = request.form.get(f"{prefix}_start", "")
             end = request.form.get(f"{prefix}_end", "")
-            full_day_lock = (
-                section == "usage_lock"
-                and users[current_user.id].get("is_admin")
-            )
-            if (
-                not all(
-                    re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t)
-                    for t in (start, end)
-                )
-                or (start == end and not full_day_lock)
-            ):
+            full_day_lock = section == "usage_lock" and users[
+                current_user.id
+            ].get("is_admin")
+            if not all(
+                re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t)
+                for t in (start, end)
+            ) or (start == end and not full_day_lock):
                 flash("Vnesi različni veljavni uri začetka in konca.", "error")
                 return render_template("account_settings.html"), 400
             preferences.update(start=start, end=end)

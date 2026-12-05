@@ -2,11 +2,14 @@
 
 import ast
 import html
+import logging
 import os
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-import pytest
 import pysrt
+import pytest
 
 from content_preparation import subtitle_encoding
 
@@ -106,6 +109,70 @@ def _load_definition(relative_path, name, namespace):
         namespace,
     )
     return namespace[name]
+
+
+def test_translation_creates_vtt_before_archiving_source(tmp_path):
+    source = tmp_path / "subtitles.srt"
+    source.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello\n")
+    gst = SimpleNamespace()
+    translated = "1\n00:00:01,000 --> 00:00:02,000\nŽivjo\n"
+
+    def translate_srt():
+        Path(gst.output_file).write_text(translated, encoding="utf-8")
+
+    gst.translate = translate_srt
+    translate = _load_definition(
+        "src/content_preparation/subtitles/translate_subtitles.py",
+        "translate",
+        {
+            "Path": Path,
+            "os": os,
+            "gst": gst,
+            "log": logging.getLogger(__name__),
+            "GEMINI_API_KEY": None,
+            "find_translation_progress": lambda _folder: None,
+            "detect_srt_lang": lambda _path: ("en", ""),
+            "build_description": lambda _path: "",
+            "clean_rolling_srt": lambda _path: False,
+            "convert_srt_to_vtt": subtitle_encoding.convert_srt_to_vtt,
+        },
+    )
+
+    result = translate(str(source), retry=0)
+
+    assert result["output_file"] == str(
+        tmp_path / "subtitles-SloSubs-auto.srt"
+    )
+    assert (tmp_path / "subtitles-SloSubs-auto.vtt").read_text(
+        encoding="utf-8"
+    ) == "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nŽivjo\n"
+    assert (tmp_path / "subtitles-enSubs.srt").exists()
+
+
+def test_failed_vtt_conversion_keeps_translation_source(tmp_path, caplog):
+    source = tmp_path / "subtitles.srt"
+    source.write_text("original")
+    gst = SimpleNamespace(translate=Mock())
+    translate = _load_definition(
+        "src/content_preparation/subtitles/translate_subtitles.py",
+        "translate",
+        {
+            "Path": Path,
+            "os": os,
+            "gst": gst,
+            "log": logging.getLogger(__name__),
+            "GEMINI_API_KEY": None,
+            "find_translation_progress": lambda _folder: None,
+            "detect_srt_lang": lambda _path: ("en", ""),
+            "build_description": lambda _path: "",
+            "clean_rolling_srt": lambda _path: False,
+            "convert_srt_to_vtt": Mock(side_effect=OSError("VTT failed")),
+        },
+    )
+
+    assert translate(str(source), retry=0) is None
+    assert source.read_text() == "original"
+    assert "VTT failed" in caplog.text
 
 
 def test_movie_metadata_repairs_incomplete_vtt_and_lists_it_once(tmp_path):

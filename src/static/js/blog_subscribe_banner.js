@@ -10,6 +10,7 @@
     let reached = false;
     let openedAtScroll = window.scrollY;
     let scheduled = false;
+    let hideTimeout = null;
 
     function update() {
         scheduled = false;
@@ -44,7 +45,21 @@
     });
     window.addEventListener('scroll', () => {
         if (window.scrollY > 64) introDone = true;
-        if (Math.abs(window.scrollY - openedAtScroll) > 8) opened = false;
+        if (Math.abs(window.scrollY - openedAtScroll) > 8) {
+            if (!hideTimeout) {
+                hideTimeout = setTimeout(() => {
+                    opened = false;
+                    schedule();
+                    hideTimeout = null;
+                }, 2000);
+            }
+        } else {
+            if (hideTimeout) {
+                clearTimeout(hideTimeout);
+                hideTimeout = null;
+                opened = true;
+            }
+        }
         schedule();
     }, {passive: true});
     window.addEventListener('resize', schedule, {passive: true});

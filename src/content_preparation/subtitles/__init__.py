@@ -15,7 +15,7 @@ from .rescale_captions import (
     propose_alignment,  # noqa: F401
     rescale_subtitles,
 )
-from .translate_subtitles import translate
+from .translate_subtitles import find_translation_progress, translate
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +40,13 @@ def prepare_subtitles(folder, video_file, metadata):
     is_slovenian_content = (
         "slosinh" in folder_name_lower or "slovenski-filmi" in str(folder_path)
     )
+
+    progress = find_translation_progress(folder_path)
+    if progress:
+        log.info("🔄 Nadaljujem prekinjeni prevod: %s", progress[0])
+        if not translate(progress[0]):
+            log.error("Nadaljevanje prevoda ni uspelo: %s", progress[0])
+            return
 
     # Prenos podnapisov, če jih ni
     present, _changes = normalize_subtitles_interactive(folder_path)

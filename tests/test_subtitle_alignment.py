@@ -1,5 +1,6 @@
 """Downloaded subtitles are finalized only after successful alignment."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -230,3 +231,48 @@ def test_split_movie_skips_automatic_subtitles_after_merge(
     download.assert_not_called()
     assert pipeline._load_readme(tmp_path)["subtitles_manual_required"] is True
     assert "podnapise uredi ročno" in caplog.text
+
+
+@pytest.mark.parametrize("continue_translation", [True, False])
+def test_interactive_resumes_progress_before_other_subtitle_steps(
+    tmp_path, monkeypatch, continue_translation
+):
+    source = tmp_path / "subtitles-enSubs.srt"
+    source.write_text("original")
+    output = tmp_path / "subtitles-SloSubs-auto.srt"
+    output.write_text("partial")
+    progress = tmp_path / "subtitles-enSubs.progress"
+    progress.write_text(json.dumps({
+        "input_file": str(source), "output_file": str(output), "line": 1
+    }))
+    movie = tmp_path / "movie.mp4"
+    monkeypatch.setattr(pipeline, "get_videos_list", lambda _folder: [movie])
+    convert = Mock(return_value=(tmp_path, False))
+    monkeypatch.setattr(pipeline, "step_convert_videos", convert)
+    monkeypatch.setattr(
+        pipeline, "ask_yes_no", lambda *_args, **_kwargs: continue_translation
+    )
+    metadata = Mock(return_value=None)
+    monkeypatch.setattr(pipeline, "step_fetch_metadata", metadata)
+    monkeypatch.setattr(pipeline, "convert_to_m3u8", lambda _video: True)
+
+    def resume(path):
+        assert path == str(source)
+        assert progress.exists() and output.exists()
+        convert.assert_not_called()
+        progress.unlink()
+        return {"output_file": str(output)}
+
+    translation = Mock(side_effect=resume)
+    monkeypatch.setattr(pipeline, "translate", translation)
+
+    assert pipeline._needs_translation(tmp_path)
+    pipeline.process_single_movie(tmp_path)
+    if continue_translation:
+        translation.assert_called_once_with(str(source))
+        metadata.assert_called_once()
+    else:
+        translation.assert_not_called()
+        metadata.assert_not_called()
+        convert.assert_not_called()
+        assert progress.exists()

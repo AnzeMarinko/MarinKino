@@ -40,6 +40,7 @@ Orodja FFmpeg/FFprobe in Shaka Packager niso Python paketi; namesti različice z
    ```
 
 4. V terminalu potrdi način pretvorbe, izberi metapodatke in preglej podnapise. Prazni odgovor uporabi prikazano privzeto izbiro; `y`, `yes`, `d`, `da` in `ja` pomenijo potrditev. `n` preskoči vprašani korak. Že shranjeni podatki so v `readme.json`; prenos, poravnava in prevod se izvajajo glede na manjkajoče datoteke. Polja `confirmed` so evidenca, ne splošno stikalo za preskok vseh ponovnih vprašanj.
+   Prekinjeni prevod se ob naslednjem zagonu nadaljuje iz datoteke `.progress`, tudi če delni `SloSubs-auto.srt` že obstaja. Do konca prevoda ohrani izvirni SRT, delni prevod in `.progress` na istih poteh; ob manjkajočih ali neujemajočih se datotekah se obdelava ustavi z napako.
 5. Preglej naslov, opis, naslovnico, sliko, zvok in podnapise. Začasna mapa ob neuspehu ni objavljena kot dokončan HLS. Pri združevanju neuspešen del prekine združitev; končni film ne sme vsebovati samo uspešnega dela izvora.
 6. Končno mapo prestavi v želeno kategorijo, npr. `data/movies/01-risanke` ali `data/movies/04-drugi-filmi`. Nato osveži knjižnico:
 
