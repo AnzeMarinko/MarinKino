@@ -34,6 +34,15 @@ def account(auth):
     auth.users["alice"]["emails"] = ["old@example.test", "extra@example.test"]
     auth.app.config["WTF_CSRF_ENABLED"] = False
     CSRFProtect(auth.app)
+    from flask import render_template
+
+    @auth.app.get("/profile-preview")
+    def preview():
+        stats = {"movies_duration": 0, "cartoons_duration": 0}
+        return render_template("partials/navbar.html") + render_template(
+            "index.html", stats=stats
+        )
+
     client = auth.app.test_client()
     login(client)
     auth.client = client
@@ -414,5 +423,74 @@ def test_admin_settings_restore_baseline_next_day_and_reset_clears_override(
     )
     assert response.status_code == 302
     assert account.users["alice"]["usage_lock"] == {
-        "enabled": True, "start": "00:00", "end": "05:00"
+        "enabled": True,
+        "start": "00:00",
+        "end": "05:00",
     }
+
+
+def test_profile_defaults_greetings_and_reset(account):
+    page = account.client.get("/account/settings").text
+    assert 'value="alice" placeholder="alice"' in page
+    assert page.count('name="profile_icon"') == 60
+    assert page.count('name="profile_color"') == 20
+    payload = {
+        "settings_section": "profile",
+        "display_name": "  Živa & Ana  ",
+        "profile_icon": "fox",
+        "profile_color": "purple",
+    }
+    assert (
+        account.client.post("/account/settings", data=payload).status_code
+        == 302
+    )
+    assert "display_name" not in account.users["bob"]
+    other = account.app.test_client()
+    login(other)
+    html = other.get("/profile-preview").text
+    assert html.count("Živa &amp; Ana") == 2
+    assert html.count(account.module.ICONS["fox"][1]) == 2
+    assert html.count(account.module.COLORS["purple"][1]) == 2
+    payload["display_name"] = " "
+    assert other.post("/account/settings", data=payload).status_code == 302
+    assert "alice!" in other.get("/profile-preview").text
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("display_name", "a" * 41),
+        ("display_name", "a\nb"),
+        ("profile_icon", "unknown"),
+        ("profile_color", "url(example)"),
+    ],
+)
+def test_invalid_profile_is_not_saved(account, field, value):
+    data = {
+        "settings_section": "profile",
+        "display_name": "Ana",
+        "profile_icon": "car",
+        "profile_color": "red",
+    }
+    data[field] = value
+    assert (
+        account.client.post("/account/settings", data=data).status_code == 400
+    )
+    assert "display_name" not in account.users["alice"]
+
+
+def test_random_profile_choices_preserve_existing_preferences(monkeypatch):
+    from profile_icons import assign_missing_profile_choices
+
+    choices = iter(["owl", "mint", "bike", "navy"])
+    monkeypatch.setattr("profile_icons.secrets.choice", lambda _: next(choices))
+    user = {}
+    assert assign_missing_profile_choices(user)
+    assert user == {"profile_icon": "owl", "profile_color": "mint"}
+    assert not assign_missing_profile_choices(user)
+    user.pop("profile_icon")
+    assert assign_missing_profile_choices(user)
+    assert user == {"profile_icon": "bike", "profile_color": "mint"}
+    user.pop("profile_color")
+    assert assign_missing_profile_choices(user)
+    assert user == {"profile_icon": "bike", "profile_color": "navy"}

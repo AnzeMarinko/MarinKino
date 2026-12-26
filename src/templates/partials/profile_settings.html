@@ -1,0 +1,39 @@
+<section class="admin-panel profile-panel" aria-labelledby="profile-title">
+  <h2 id="profile-title">Moj profil</h2>
+  <form method="post" action="{{ url_for('auth.account_settings') }}" id="profile-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="settings_section" value="profile">
+    <div>
+      <div class="profile-preview">{% include "partials/profile_icon.html" %}<strong>{{ display_name }}</strong></div>
+      <div class="auth-field">
+        <label for="display-name">Prikazno ime</label>
+        <input id="display-name" name="display_name" maxlength="40" autocomplete="nickname"
+               value="{{ display_name }}" placeholder="{{ current_user.id }}" aria-describedby="name-help">
+        <p id="name-help" class="auth-help">Če polje pustiš prazno, se prikaže uporabniško ime {{ current_user.id }}. Z njim se še vedno prijaviš.</p>
+      </div>
+      <fieldset>
+        <legend>Barva ikone</legend>
+        <div class="profile-options">
+          {% for key, (label, hex) in profile_colors.items() %}
+          <label title="{{ label }}">
+            <input type="radio" name="profile_color" value="{{ key }}" aria-label="{{ label }}" {% if key == profile_color %}checked{% endif %}>
+            <span><i style="background-color: {{ hex }}"></i></span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    </div>
+    <fieldset>
+      <legend>Ikona</legend>
+      <div class="profile-options profile-icons" style="color: {{ profile_colors[profile_color][1] }}">
+        {% for key, (label, path) in profile_icons.items() %}
+        <label title="{{ label }}">
+          <input type="radio" name="profile_icon" value="{{ key }}" aria-label="{{ label }}" {% if key == profile_icon %}checked{% endif %}>
+          <span><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ path }}"/></svg></span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <button class="auth-primary" type="submit">Shrani profil</button>
+  </form>
+</section>

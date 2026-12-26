@@ -17,7 +17,7 @@
           <div class="suggestion-draft-row"><span id="suggestionDraftStatus" role="status">Osnutek se med pisanjem shrani v tem brskalniku.</span><button type="button" id="clearSuggestion" class="suggestion-clear" disabled>Počisti osnutek</button></div>
           <div id="suggestionStatus" class="suggestion-notice" role="status" tabindex="-1" hidden></div>
           <button type="submit" id="sendSuggestion" class="suggestion-submit"><i class="bi bi-send" aria-hidden="true"></i><span>Pošlji predlog</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-          <p class="suggestion-sender"><i class="bi bi-person-check" aria-hidden="true"></i> Pošiljaš kot <strong>{{ current_user.id }}</strong>. Predlog prejme skrbnik strani.</p>
+          <p class="suggestion-sender">{% include "partials/profile_icon.html" %} Pošiljaš kot <strong>{{ display_name or current_user.id }}</strong>. Predlog prejme skrbnik strani.</p>
         </form>
         <noscript><p class="suggestion-notice">Za pošiljanje predlogov omogoči JavaScript v brskalniku.</p></noscript>
       </section>

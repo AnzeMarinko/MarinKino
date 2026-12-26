@@ -23,6 +23,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from device_sessions import MAX_ADMIN_DEVICES, MAX_DEVICES, DeviceSessionStore
 from mail_jobs import queue_mail
+from profile_icons import COLORS, ICONS, assign_missing_profile_choices
 from security_http import rate_limit_identity
 from security_storage import atomic_write_json, locked_path, serialized_json
 from usage_lock import (
@@ -371,6 +372,7 @@ def register():
                     "incoming_date": date.today().isoformat(),
                     "first_login": True,
                 }
+                assign_missing_profile_choices(users[username])
                 save_users()
             setup_link = (
                 f"{base_url}"
@@ -645,7 +647,14 @@ def account_preferences():
             "night_theme", DEFAULT_NIGHT_THEME
         )
     user_data = users.get(current_user.get_id(), {})
+    icon = user_data.get("profile_icon", "person")
+    color = user_data.get("profile_color", "teal")
     return {
+        "display_name": user_data.get("display_name") or current_user.get_id(),
+        "profile_icon": icon if icon in ICONS else "person",
+        "profile_color": color if color in COLORS else "teal",
+        "profile_icons": ICONS,
+        "profile_colors": COLORS,
         "night_theme": preferences,
         "usage_lock": resolve_usage_preferences(
             user_data.get("usage_lock"), user_data.get("is_admin", False)
@@ -658,6 +667,27 @@ def account_preferences():
 def account_settings():
     if request.method == "POST":
         section = request.form.get("settings_section", "night_theme")
+        if section == "profile":
+            name = request.form.get("display_name", "").strip()
+            icon = request.form.get("profile_icon", "")
+            color = request.form.get("profile_color", "")
+            if (
+                len(name) > 40
+                or (name and not name.isprintable())
+                or icon not in ICONS
+                or color not in COLORS
+            ):
+                flash("Preveri ime, ikono in barvo profila.", "error")
+                return render_template("account_settings.html"), 400
+            with locked_path(users_file):
+                users[current_user.id].update(
+                    display_name=name or current_user.id,
+                    profile_icon=icon,
+                    profile_color=color,
+                )
+                save_users()
+            flash("Profil je shranjen.", "success")
+            return redirect(url_for("auth.account_settings"))
         if section not in {"night_theme", "usage_lock"}:
             return "", 400
         prefix = "usage" if section == "usage_lock" else "night"

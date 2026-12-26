@@ -25,7 +25,7 @@
           {% if fullscreenbutton %}<button type="button" class="site-nav-button" id="fullscreen-toggle" data-action="fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Celozaslonsko</button>{% endif %}
           {% if not public_view %}
           <div class="dropdown site-account">
-            <button class="site-account-toggle dropdown-toggle" type="button" id="siteAccountToggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="site-user-icon"><i class="bi bi-person" aria-hidden="true"></i></span><span class="site-user-name"><small>Bog daj <span id="greeting">dober dan</span></small><strong>{{ current_user.id }}</strong></span></button>
+            <button class="site-account-toggle dropdown-toggle" type="button" id="siteAccountToggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="site-user-icon">{% include "partials/profile_icon.html" %}</span><span class="site-user-name"><small>Bog daj <span id="greeting">dober dan</span></small><strong>{{ display_name or current_user.id }}</strong></span></button>
             <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="siteAccountToggle">
               {% if admin_view %}<li><a class="dropdown-item" href="/admin"><i class="bi bi-grid" aria-hidden="true"></i> Nadzorna plošča</a></li><li><a class="dropdown-item" href="/admin/register"><i class="bi bi-person-plus" aria-hidden="true"></i> Povabi uporabnika</a></li><li><hr class="dropdown-divider"></li>{% endif %}
               <li><a class="dropdown-item" href="/account/settings"><i class="bi bi-gear" aria-hidden="true"></i> Uporabniške nastavitve</a></li>

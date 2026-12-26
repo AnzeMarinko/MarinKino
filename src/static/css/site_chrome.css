@@ -101,3 +101,5 @@ html { scroll-padding-top: calc(var(--site-header-height, 77px) + 20px); }
     .site-footer-bottom { align-items: start; }
 }
 @media (prefers-reduced-motion: reduce) { .site-header *, .site-footer *, .site-skip-link { transition: none !important; animation: none !important; } }
+.profile-icon { vertical-align: middle; background: #edf4f3; border-radius: 25%; padding: .12em; }
+.site-user-icon .profile-icon { width: 26px; height: 26px; }

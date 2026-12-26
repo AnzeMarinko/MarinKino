@@ -1,0 +1,7 @@
+{% if profile_icons is defined %}
+<svg class="profile-icon" width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none"
+     stroke="{{ profile_colors[profile_color][1] }}" stroke-width="1.7" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true"><path d="{{ profile_icons[profile_icon][1] }}"/></svg>
+{% else %}
+<i class="bi bi-person" aria-hidden="true"></i>
+{% endif %}

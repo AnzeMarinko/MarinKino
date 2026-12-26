@@ -7,7 +7,7 @@
     <header class="home-hero welcome-hero">
       <div class="home-hero-content">
         <p class="home-eyebrow"><i class="bi bi-sun" aria-hidden="true"></i> Čas za razvedrilo</p>
-        <h1>Bog daj,<br><span>{{ current_user.id }}!</span> <i class="bi bi-people" aria-hidden="true"></i></h1>
+        <h1>Bog daj,<br><span>{{ display_name or current_user.id }}!</span> {% include "partials/profile_icon.html" %}</h1>
         <p>Dobrodošel v MarinKino. Filmi, glasba, šale in druge vsebine za družino in prijatelje. Naj ti bodo v razvedrilo, sprostitev in navdih. Vsebine so vedno pri roki v meniju na vrhu strani.</p>
         <div class="home-actions"><a class="home-primary" href="/movies?onlyrecommended=on"><i class="bi bi-play-circle" aria-hidden="true"></i> Poišči dober film <i class="bi bi-arrow-right" aria-hidden="true"></i></a><a class="home-secondary" href="#welcome-explore"><i class="bi bi-compass" aria-hidden="true"></i> Razišči vsebine <i class="bi bi-arrow-down" aria-hidden="true"></i></a></div>
       </div>

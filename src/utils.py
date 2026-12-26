@@ -15,6 +15,7 @@ from redis.exceptions import RedisError
 from werkzeug.security import generate_password_hash
 
 from blog_subscribers import normalize_subscribers
+from profile_icons import assign_missing_profile_choices
 from security_http import guest_identity
 from security_storage import (
     atomic_write_json,
@@ -63,6 +64,7 @@ users_file = (
 )
 with locked_path(users_file):
     users = read_json(users_file, None)
+    needs_save = users is None
     if users is None:
         password = secrets.token_urlsafe(24)
         users = {
@@ -86,10 +88,13 @@ with locked_path(users_file):
         with os.fdopen(descriptor, "w") as stream:
             os.fchmod(stream.fileno(), 0o600)
             stream.write(password + "\n")
-        atomic_write_json(users_file, users)
-    elif any("initial_password" in entry for entry in users.values()):
-        for entry in users.values():
-            entry.pop("initial_password", None)
+    for entry in users.values():
+        if "initial_password" in entry:
+            entry.pop("initial_password")
+            needs_save = True
+        if assign_missing_profile_choices(entry):
+            needs_save = True
+    if needs_save:
         atomic_write_json(users_file, users)
 
 

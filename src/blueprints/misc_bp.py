@@ -244,6 +244,7 @@ def send_admin_emails():
                     html=render_template(
                         template_name + ".html",
                         username=username,
+                        recipient_name=users[username].get("display_name"),
                         is_for_mail=True,
                     ),
                     batch_id="mail_newsletter",
@@ -290,6 +291,7 @@ def last_mail_newsletter():
         last_mail_newsletter_data["template"],
         is_for_mail=is_for_mail,
         username=current_user.id,
+        recipient_name=users[current_user.id].get("display_name"),
         pagetitle=last_mail_newsletter_data["pagetitle"],
         mailtitle=last_mail_newsletter_data["mailtitle"],
         film_recommendations=last_mail_newsletter_data["film_recommendations"],
