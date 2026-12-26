@@ -2,6 +2,8 @@
 
 import copy
 import json
+import os
+import threading
 from html import unescape
 from html.parser import HTMLParser
 from types import SimpleNamespace
@@ -11,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 import fakeredis
 import pytest
 from test_blog_translation import Links
+from werkzeug.serving import make_server
 
 from blog_i18n import BLOG_LANGUAGES, messages
 
@@ -203,6 +206,104 @@ def test_confirmation_email_and_persisted_preference_follow_selected_language(
     )
 
 
+@pytest.mark.parametrize(
+    ("language", "spam_notice"),
+    [
+        ("sl", "Preverite tudi mapo z neželeno pošto."),
+        ("en", "Please also check your spam folder."),
+        ("de", "Prüfen Sie auch Ihren Spamordner."),
+        ("es", "Revisa también la carpeta de correo no deseado."),
+        ("it", "Controlla anche la cartella della posta indesiderata."),
+        ("fr", "Vérifiez également votre dossier de courrier indésirable."),
+        ("pl", "Sprawdź również folder spam."),
+        ("uk", "Перевірте також папку зі спамом."),
+        ("pt", "Verifique também a pasta de spam."),
+        ("ar", "تحقق أيضًا من مجلد البريد غير المرغوب فيه."),
+        ("zh-CN", "请同时检查垃圾邮件文件夹。"),
+        ("ja", "迷惑メールフォルダーもご確認ください。"),
+    ],
+)
+def test_subscription_notice_includes_spam_folder(
+    subscription, language, spam_notice
+):
+    response = submit(subscription, language)
+    page = subscription.client.get(response.location)
+    html = unescape(page.get_data(as_text=True))
+    assert spam_notice in html
+    assert Elements(html).find(
+        "h1", **{"class": "subscription-confirmation-message"}
+    )
+    assert Elements(html).find(
+        "main", **{"class": "subscription-confirmation"}
+    )
+    assert not Elements(html).find("form", method="post")
+    assert Elements(html).find("img", **{"class": "subscription-logo"})
+    assert messages(language)["blog_title"] in html
+    assert Elements(html).find(
+        "a", **{"class": "submit subscription-confirmation-back"}
+    )
+
+
+def test_browser_subscription_confirmation_is_prominent(subscription):
+    if os.environ.get("MARINKINO_UI_BROWSER") != "1":
+        pytest.skip("Opt-in browser checks")
+    from playwright.sync_api import sync_playwright
+
+    server = make_server("127.0.0.1", 0, subscription.app)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                executable_path=os.environ.get("MARINKINO_BROWSER_EXECUTABLE")
+            )
+            try:
+                page = browser.new_page()
+                base = f"http://127.0.0.1:{server.server_port}"
+                response = page.request.post(
+                    base + "/blog/subscribe",
+                    form={
+                        "email": "reader@example.com",
+                        "language": "sl",
+                        "terms_accepted": "yes",
+                        "cf-turnstile-response": "test-turnstile-token",
+                    },
+                    max_redirects=0,
+                )
+                assert response.status == 302
+                page.goto(base + response.headers["location"])
+                for width in (320, 390, 1440):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    notice = page.locator(".subscription-confirmation-message")
+                    assert notice.is_visible()
+                    assert "neželeno pošto" in notice.inner_text()
+                    assert notice.evaluate(
+                        "el => getComputedStyle(el).color"
+                    ) == "rgb(120, 43, 43)"
+                    assert page.locator(
+                        ".subscription-confirmation-icon"
+                    ).is_visible()
+                    assert page.locator(".subscription-logo").is_visible()
+                    assert page.get_by_role(
+                        "link", name=messages("sl")["blog_title"]
+                    ).is_visible()
+                    back = page.get_by_role(
+                        "link", name=messages("sl")["back_to_blog"]
+                    )
+                    assert back.is_visible()
+                    assert back.evaluate(
+                        "el => getComputedStyle(el).backgroundColor"
+                    ) == "rgb(65, 107, 85)"
+                    assert page.evaluate(
+                        "document.documentElement.scrollWidth <= innerWidth"
+                    )
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
+
 def test_existing_preference_changes_only_after_ownership_confirmation(
     subscription,
 ):
@@ -255,7 +356,12 @@ def test_same_language_duplicate_does_not_send_confirmation(subscription):
         "email": "reader@example.com", "language": "fr"
     })
     response = submit(subscription, "fr")
-    assert_notice(subscription, response, "fr", "generic_success")
+    page = subscription.client.get(response.location)
+    html = unescape(page.get_data(as_text=True))
+    assert messages("fr")["generic_success"] in html
+    assert Elements(html).find(
+        "main", **{"class": "subscription-confirmation"}
+    )
     subscription.module.queue_mail.assert_not_called()
     subscription.module.save_blog_subscribers.assert_not_called()
     assert subscription.redis.keys(PENDING_PREFIX + "*") == []

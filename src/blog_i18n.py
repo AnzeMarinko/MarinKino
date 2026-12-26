@@ -186,7 +186,10 @@ _MESSAGES = {
             "Če je za ta naslov potrebna potrditev, boste prejeli e-pošto. "
             "Preverite tudi mapo z neželeno pošto."
         ),
-        "check_email": "Preverite e-pošto in potrdite naročnino.",
+        "check_email": (
+            "Preverite e-pošto in potrdite naročnino. "
+            "Preverite tudi mapo z neželeno pošto."
+        ),
         "unavailable": "Naročanje trenutno ni na voljo. Poskusite pozneje.",
         "mail_failed": "Pošiljanje e-pošte ni uspelo. Poskusite pozneje.",
         "invalid_token": "Povezava za potrditev ni veljavna ali je potekla.",
@@ -236,7 +239,10 @@ _MESSAGES = {
             "If this address needs confirmation, you will receive an email. "
             "Please also check your spam folder."
         ),
-        "check_email": "Check your email and confirm your subscription.",
+        "check_email": (
+            "Check your email and confirm your subscription. "
+            "Please also check your spam folder."
+        ),
         "unavailable": (
             "Subscriptions are unavailable. Please try again later."
         ),
@@ -300,7 +306,8 @@ _MESSAGES = {
             "eine E-Mail. Prüfen Sie auch Ihren Spamordner."
         ),
         "check_email": (
-            "Prüfen Sie Ihre E-Mails und bestätigen Sie Ihr Abonnement."
+            "Prüfen Sie Ihre E-Mails und bestätigen Sie Ihr Abonnement. "
+            "Prüfen Sie auch Ihren Spamordner."
         ),
         "unavailable": (
             "Anmeldungen sind derzeit nicht möglich. Bitte versuchen "
@@ -361,7 +368,10 @@ _MESSAGES = {
             "Si esta dirección necesita confirmación, recibirás un correo. "
             "Revisa también la carpeta de correo no deseado."
         ),
-        "check_email": "Revisa tu correo y confirma tu suscripción.",
+        "check_email": (
+            "Revisa tu correo y confirma tu suscripción. "
+            "Revisa también la carpeta de correo no deseado."
+        ),
         "unavailable": "No es posible suscribirse ahora. Inténtalo más tarde.",
         "mail_failed": "No se pudo enviar el correo. Inténtalo más tarde.",
         "invalid_token": (
@@ -418,7 +428,10 @@ _MESSAGES = {
             "Se questo indirizzo richiede conferma, riceverai un’email. "
             "Controlla anche la cartella della posta indesiderata."
         ),
-        "check_email": "Controlla l’email e conferma l’iscrizione.",
+        "check_email": (
+            "Controlla l’email e conferma l’iscrizione. "
+            "Controlla anche la cartella della posta indesiderata."
+        ),
         "unavailable": (
             "Iscrizioni non disponibili al momento. Riprova più tardi."
         ),
@@ -475,7 +488,10 @@ _MESSAGES = {
             "Si cette adresse doit être confirmée, vous recevrez un e-mail. "
             "Vérifiez également votre dossier de courrier indésirable."
         ),
-        "check_email": "Consultez vos e-mails et confirmez votre abonnement.",
+        "check_email": (
+            "Consultez vos e-mails et confirmez votre abonnement. "
+            "Vérifiez également votre dossier de courrier indésirable."
+        ),
         "unavailable": (
             "Les abonnements sont indisponibles. Réessayez plus tard."
         ),
@@ -529,7 +545,10 @@ _MESSAGES = {
             "Jeśli ten adres wymaga potwierdzenia, otrzymasz e-mail. "
             "Sprawdź również folder spam."
         ),
-        "check_email": "Sprawdź pocztę i potwierdź subskrypcję.",
+        "check_email": (
+            "Sprawdź pocztę i potwierdź subskrypcję. "
+            "Sprawdź również folder spam."
+        ),
         "unavailable": "Subskrypcje są chwilowo niedostępne. Spróbuj później.",
         "mail_failed": "Nie udało się wysłać wiadomości. Spróbuj później.",
         "invalid_token": (
@@ -583,7 +602,10 @@ _MESSAGES = {
             "Якщо ця адреса потребує підтвердження, ви отримаєте лист. "
             "Перевірте також папку зі спамом."
         ),
-        "check_email": "Перевірте пошту та підтвердьте підписку.",
+        "check_email": (
+            "Перевірте пошту та підтвердьте підписку. "
+            "Перевірте також папку зі спамом."
+        ),
         "unavailable": "Підписка наразі недоступна. Спробуйте пізніше.",
         "mail_failed": "Не вдалося надіслати лист. Спробуйте пізніше.",
         "invalid_token": (
@@ -639,7 +661,10 @@ _MESSAGES = {
             "Se este endereço precisar de confirmação, receberá um e-mail. "
             "Verifique também a pasta de spam."
         ),
-        "check_email": "Verifique o seu e-mail e confirme a subscrição.",
+        "check_email": (
+            "Verifique o seu e-mail e confirme a subscrição. "
+            "Verifique também a pasta de spam."
+        ),
         "unavailable": "As subscrições estão indisponíveis. Tente mais tarde.",
         "mail_failed": "Não foi possível enviar o e-mail. Tente mais tarde.",
         "invalid_token": "Esta ligação de confirmação é inválida ou expirou.",
@@ -685,7 +710,10 @@ _MESSAGES = {
             "إذا كان هذا العنوان يحتاج إلى تأكيد، فستتلقى رسالة إلكترونية. "
             "تحقق أيضًا من مجلد البريد غير المرغوب فيه."
         ),
-        "check_email": "تحقق من بريدك الإلكتروني وأكد اشتراكك.",
+        "check_email": (
+            "تحقق من بريدك الإلكتروني وأكد اشتراكك. "
+            "تحقق أيضًا من مجلد البريد غير المرغوب فيه."
+        ),
         "unavailable": "الاشتراكات غير متاحة حاليًا. يُرجى المحاولة لاحقًا.",
         "mail_failed": "تعذر إرسال الرسالة. يُرجى المحاولة لاحقًا.",
         "invalid_token": "رابط التأكيد غير صالح أو انتهت صلاحيته.",
@@ -728,7 +756,7 @@ _MESSAGES = {
         "generic_success": (
             "如果此邮箱需要确认，您将收到一封邮件。请同时检查垃圾邮件文件夹。"
         ),
-        "check_email": "请检查邮箱并确认订阅。",
+        "check_email": "请检查邮箱并确认订阅。请同时检查垃圾邮件文件夹。",
         "unavailable": "目前无法订阅，请稍后重试。",
         "mail_failed": "邮件发送失败，请稍后重试。",
         "invalid_token": "此确认链接无效或已过期。",
@@ -786,7 +814,10 @@ _MESSAGES = {
             "このアドレスに確認が必要な場合、メールをお送りします。"
             "迷惑メールフォルダーもご確認ください。"
         ),
-        "check_email": "メールを確認し、購読を承認してください。",
+        "check_email": (
+            "メールを確認し、購読を承認してください。"
+            "迷惑メールフォルダーもご確認ください。"
+        ),
         "unavailable": (
             "現在、購読を受け付けていません。後でもう一度お試しください。"
         ),

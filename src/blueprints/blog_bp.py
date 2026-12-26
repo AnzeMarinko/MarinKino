@@ -239,30 +239,51 @@ def verify_turnstile(token):
         return False
 
 
-def notify_admins_about_subscriber(email):
+def notify_admins_about_subscriber(email, queued_subscription=False):
     admin_emails = []
     for username, data in users.items():
         if data.get("is_admin"):
             admin_emails += data.get("emails", [])
     if not admin_emails:
         admin_emails = [os.getenv("GMAIL_USERNAME")]
-    queue_mail(
-        to=admin_emails,
-        subject=f"Nov potrjen naročnik na blog: {email}",
-        text=(
-            f"Nov potrjen naročnik na blog: {email}\nStran: {request.host_url}"
-        ),
-        html=render_template(
-            "mail_notification.html",
-            notification_title="Nov potrjen naročnik na blog",
-            notification_fields=[
-                ("E-pošta", email),
-                ("Stran", request.host_url),
-            ],
-            mail_base_url=public_base_url() or request.host_url.rstrip("/"),
-        ),
-        batch_id="new_subscriber",
-    )
+    if not queued_subscription:
+        queue_mail(
+            to=admin_emails,
+            subject=f"Nov potrjen naročnik na blog: {email}",
+            text=(
+                f"Nov potrjen naročnik na blog: {email}\nStran: {request.host_url}"
+            ),
+            html=render_template(
+                "mail_notification.html",
+                notification_title="Nov potrjen naročnik na blog",
+                notification_fields=[
+                    ("E-pošta", email),
+                    ("Stran", request.host_url),
+                ],
+                mail_base_url=public_base_url()
+                or request.host_url.rstrip("/"),
+            ),
+            batch_id="new_subscriber",
+        )
+    else:
+        queue_mail(
+            to=admin_emails,
+            subject=f"Nov potencialen naročnik na blog: {email}",
+            text=(
+                f"Nov potencialen naročnik na blog: {email}\nStran: {request.host_url}"
+            ),
+            html=render_template(
+                "mail_notification.html",
+                notification_title="Nov potencialen naročnik na blog",
+                notification_fields=[
+                    ("E-pošta", email),
+                    ("Stran", request.host_url),
+                ],
+                mail_base_url=public_base_url()
+                or request.host_url.rstrip("/"),
+            ),
+            batch_id="potential_subscriber",
+        )
 
 
 def subscription_rate_limited(email):
@@ -402,7 +423,7 @@ def blog_subscribe():
         and existing["language"] == language
         or email.rsplit("@", 1)[-1] in spam_domains
     ):
-        flash(copy["generic_success"], "success")
+        flash(copy["generic_success"], "confirmation_pending")
         return subscription_redirect(language)
 
     base_url = public_base_url()
@@ -453,13 +474,17 @@ def blog_subscribe():
             blog=True,
         )
         log.info("Subscription confirmation queued: %s", masked_email(email))
+        try:
+            notify_admins_about_subscriber(email, queued_subscription=True)
+        except Exception:
+            log.exception("Napaka pri pošiljanju namere o novem naročniku")
     except Exception:
         redis_client.delete(pending_key)
         log.exception("Napaka pri pošiljanju potrditve naročnine")
         flash(copy["mail_failed"], "error")
         return subscription_redirect(language)
 
-    flash(copy["check_email"], "success")
+    flash(copy["check_email"], "confirmation_pending")
     return subscription_redirect(language)
 
 

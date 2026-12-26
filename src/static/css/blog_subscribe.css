@@ -22,6 +22,13 @@ button { cursor: pointer; }
 .submit:hover { background: #345641; }
 .notice { padding: 1rem; border-radius: .7rem; background: #edf5e8; border: 1px solid #cfdfc4; color: #3a603d; font-size: .9rem; overflow-wrap: anywhere; }
 .notice.error { background: #fff0ef; color: #922b21; border-color: #ecc9c3; }
+.subscription-confirmation { min-height: calc(100dvh - clamp(2.5rem, 10vw, 7rem)); display: grid; place-items: center; }
+.subscription-confirmation-content { width: 100%; }
+.subscription-confirmation-icon { display: block; width: 3rem; height: auto; margin-block-start: 1.5rem; color: #782b2b; }
+.subscription-confirmation-message { margin: 1rem 0 2rem; color: #782b2b; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.4; overflow-wrap: anywhere; }
+.subscription-confirmation-back { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 48px; padding: .75rem .85rem; border: 1px solid #416b55; border-radius: .7rem; text-decoration: none; text-align: center; }
+html[data-admin-night-theme] .subscription-confirmation-icon { color: #efc0b6; }
+html[data-admin-night-theme] .subscription-confirmation-message { color: #efc0b6 !important; }
 .translation-notice { font-size: .8rem; color: #6c786e; }
 .subscription-back { display: flex; justify-content: center; align-items: center; min-height: 44px; font-size: .85rem; font-weight: 600; margin-top: 1.5rem; }
 .honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

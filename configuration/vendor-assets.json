@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-05T15:55:36.632962+00:00",
+  "updated_at": "2026-12-26T02:17:15.190959+00:00",
   "packages": {
     "bootstrap": {
       "version": "5.3.9",
@@ -13,9 +13,9 @@
       "tarball": "https://registry.npmjs.org/bootstrap-icons/-/bootstrap-icons-1.13.2.tgz"
     },
     "hls.js": {
-      "version": "1.7.4",
-      "integrity": "sha512-3GlxGdPvT2YHvQYOt+yOzT/DEior/qJVNIylHA77kgeoBTdQQqi70GwefNEUmHQeNGyjC8U62+bruqW/Tpm+tg==",
-      "tarball": "https://registry.npmjs.org/hls.js/-/hls.js-1.7.4.tgz"
+      "version": "1.7.5",
+      "integrity": "sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==",
+      "tarball": "https://registry.npmjs.org/hls.js/-/hls.js-1.7.5.tgz"
     },
     "plyr": {
       "version": "3.8.5",
@@ -43,9 +43,9 @@
       "tarball": "https://registry.npmjs.org/marked/-/marked-16.4.2.tgz"
     },
     "dompurify": {
-      "version": "3.5.1",
-      "integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
-      "tarball": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz"
+      "version": "3.5.2",
+      "integrity": "sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==",
+      "tarball": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.2.tgz"
     },
     "font-awesome": {
       "version": "4.7.0",
@@ -61,7 +61,7 @@
     "fonts/bootstrap-icons.woff": "24929e8a44da027588f833d4e82240ee734bd65bf962b08b0545af58a9ce80fa",
     "fonts/bootstrap-icons.woff2": "2b7689746f87e0beeae25338bc021dd2515c2f6f003f3d3d064d878d380b2150",
     "licenses/bootstrap-icons.txt": "199ac0931cccf2f0ef9cf2186bf881780a17ab486bbd7deadb3fbf835bc6ace6",
-    "hls.min.js": "cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe",
+    "hls.min.js": "99a4302fc2142d36c221ab34a88a0804efe1f4670b4420da8e2a712f4f77d85a",
     "licenses/hls.js.txt": "3a637867222f040b7a021b720851be836db99674e96276438d1d02bd0a2068cf",
     "plyr.css": "b5b0b0d4a4042361e89378924d82120994b4f9e3193508e6c0f6d15754f80259",
     "plyr.min.js": "3861802c6e5e46c0acc104a5ecec761c2992a7e93a685fab349004c44436410a",
@@ -82,7 +82,7 @@
     "licenses/easymde.txt": "2d1856426f9bf7a1906107737ce7278c375378b6612150834334014d905c5b6e",
     "marked.min.js": "2e20e86f0a13107ae9bf00675894bbb573716a8e5b4fde612eacaff1e404c128",
     "licenses/marked.txt": "95717e19f1f9f0ed79d1342f7437c71f1487bc2f9b7974e171e8dc8edeaffac8",
-    "purify.min.js": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64",
+    "purify.min.js": "4393b00a2550753ce7ea2b54034f88d9a0759242af9d28c4315823ee52aaf4f9",
     "licenses/dompurify.txt": "2074d93eb79d69445e1fdb4ddf13186ac670c9a5e7c75b646435801286a9da14",
     "font-awesome.min.css": "9a21a45666b6f49e755d4531a26979916ae3860583b42a56c97b4ccd85fc0419",
     "fonts/fontawesome-webfont.eot": "7bfcab6db99d5cfbf1705ca0536ddc78585432cc5fa41bbd7ad0f009033b2979",

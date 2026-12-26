@@ -2509,7 +2509,7 @@ function initializeBrowserToggle() {
         });
     });
 
-    switchView(browserTab);
+    switchView(smallScreen.matches ? "player" : browserTab);
     smallScreen.addEventListener("change", () => {
         if (!smallScreen.matches && workspace.dataset.audioView === "player") {
             switchView(browserTab);

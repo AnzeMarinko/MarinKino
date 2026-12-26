@@ -107,6 +107,7 @@ def test_browser_audio_keyboard_shortcuts(audio_site, browser):
         const audio = document.querySelector('#audio');
         return !audio.paused && Number.isFinite(audio.duration);
     }""")
+    page.locator('.toggle-btn[data-target="player"]').click()
     page.locator("#playBtn").focus()
     page.evaluate("""() => {
         const audio = document.querySelector('#audio');
@@ -173,6 +174,8 @@ def test_browser_small_phone_lists_scroll(audio_site, browser, size, tmp_path):
             page.locator('.toggle-btn[data-target="albums"]').click()
             check_scroll("#albumList")
             page.locator(".album-item").last.click()
+        else:
+            page.locator('.toggle-btn[data-target="tracks"]').click()
         check_scroll("#trackList")
         assert page.evaluate(
             "document.documentElement.scrollWidth <= innerWidth + 1"
@@ -209,7 +212,10 @@ def test_browser_audio_layout_search_keyboard_and_playback(
                 page.locator(".album-item").first.click()
                 page.locator('.toggle-btn[data-target="tracks"]').click()
             if width <= 812:
-                assert page.locator("#player").is_hidden()
+                if path == "/radio-stories":
+                    assert page.locator("#player").is_visible()
+                else:
+                    assert page.locator("#player").is_hidden()
                 page.locator('.toggle-btn[data-target="player"]').click()
             assert page.locator("#player").is_visible()
             if width <= 812:
@@ -295,8 +301,7 @@ def test_small_audio_player_tab_preserves_playback(audio_site, browser, path, si
     page = browser.page
     page.set_viewport_size(dict(zip(("width", "height"), size)))
     page.goto(browser.base + path)
-    if path == "/music":
-        page.locator('.toggle-btn[data-target="tracks"]').click()
+    page.locator('.toggle-btn[data-target="tracks"]').click()
     tracks = page.locator("#tracks")
     player = page.locator("#player")
     player_tab = page.locator('.toggle-btn[data-target="player"]')
@@ -322,6 +327,33 @@ def test_small_audio_player_tab_preserves_playback(audio_site, browser, path, si
     expect(tracks).to_be_visible()
     expect(player).to_be_hidden()
     expect(tracks_tab).to_have_attribute("aria-pressed", "true")
+
+
+@pytest.mark.parametrize("path", ["/music", "/radio-stories"])
+def test_small_audio_opens_player_and_resumes_last_track(audio_site, browser, path):
+    from playwright.sync_api import expect
+
+    page = browser.page
+    page.set_viewport_size({"width": 375, "height": 667})
+    page.goto(browser.base + path)
+    player_tab = page.locator('.toggle-btn[data-target="player"]')
+    tracks_tab = page.locator('.toggle-btn[data-target="tracks"]')
+    expect(page.locator("#player")).to_be_visible()
+    expect(page.locator("#browser")).to_be_hidden()
+    expect(player_tab).to_have_attribute("aria-pressed", "true")
+
+    tracks_tab.click()
+    page.locator(".track-item").last.click()
+    page.wait_for_function("() => !document.querySelector('#audio').paused")
+    page.reload()
+    expect(page.locator("#player")).to_be_visible()
+    expect(page.locator("#browser")).to_be_hidden()
+    expect(player_tab).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#nowPlayingTitle")).to_have_text("Zgodba o lisici")
+    assert page.locator("#audio").evaluate("el => el.paused")
+    page.locator("#playBtn").click()
+    page.wait_for_function("() => !document.querySelector('#audio').paused")
+    expect(page.locator("#nowPlayingTitle")).to_have_text("Zgodba o lisici")
 
 
 @pytest.mark.parametrize("size", [(320, 568), (375, 667), (667, 375)])
@@ -376,6 +408,7 @@ def test_browser_personal_album_safe_names_and_empty_state(
 ):
     page = browser.page
     page.goto(browser.base + "/music")
+    page.locator('.toggle-btn[data-target="albums"]').click()
     page.locator("#managePrivateAlbumsBtn").click()
     page.locator("#newPrivateAlbumName").fill("<img src=x onerror=alert(1)>")
     page.get_by_role("button", name="Dodaj album", exact=True).click()
@@ -404,7 +437,7 @@ def test_browser_playback_errors_and_restricted_storage(audio_site, browser):
         'Storage.prototype.setItem = () => {throw new Error("blocked")};'
     )
     page.goto(browser.base + "/radio-stories")
-    page.locator(".track-item").first.wait_for()
+    page.locator(".track-item").first.wait_for(state="attached")
     page.evaluate(
         '() => {document.querySelector("#audio").play = () =>'
         'Promise.reject(new DOMException("blocked", "NotAllowedError"));}'
@@ -428,6 +461,7 @@ def test_browser_music_and_radio_restore_separate_tracks(audio_site, browser):
     )
     page.goto(browser.base + "/radio-stories")
     assert page.locator("#nowPlayingTitle").inner_text() == "Jutranja melodija"
+    page.locator('.toggle-btn[data-target="tracks"]').click()
     page.locator(".track-item").first.click()
     page.wait_for_function(
         '() => localStorage.getItem("radioStories:track") === "first.wav"'

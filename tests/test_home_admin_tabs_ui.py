@@ -45,7 +45,9 @@ def sections(ui):
     app.add_url_rule(
         "/",
         "home",
-        lambda: render_template("index.html", pagetitle="MarinKino", stats=stats),
+        lambda: render_template(
+            "index.html", pagetitle="MarinKino", stats=stats
+        ),
     )
     log_path = ui.files / "system.log"
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -150,7 +152,7 @@ def test_home_links_and_statistics_render_without_javascript(sections):
     assert "Izberi samo spremljanje" in html
 
 
-def test_browser_home_and_admin_tabs_responsive(sections, browser):
+def test_browser_home_and_admin_tabs_responsive(sections, browser, tmp_path):
     page = browser.page
     for width in [320, 390, 820, 1440]:
         page.set_viewport_size({"width": width, "height": 900})
@@ -167,11 +169,13 @@ def test_browser_home_and_admin_tabs_responsive(sections, browser):
             if width in (390, 1440):
                 filename = path.strip("/").replace("/", "-") or "home"
                 page.screenshot(
-                    path=f"/private/tmp/home-tabs-{width}-{filename}.png",
+                    path=str(tmp_path / f"home-tabs-{width}-{filename}.png"),
                     full_page=True,
                 )
     page.goto(browser.base + "/")
-    assert page.get_by_role("heading", name="Bog daj, test-admin!").is_visible()
+    assert page.get_by_role(
+        "heading", name="Bog daj, test-admin!"
+    ).is_visible()
     assert page.locator(".home-feature, .home-card").count() == 8
     page.get_by_role("link", name="Razišči vsebine").click()
     assert page.locator("#welcome-explore-title").is_visible()

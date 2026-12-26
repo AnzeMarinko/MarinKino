@@ -14,6 +14,25 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/blog_subscribe.css') }}">
 </head>
 <body>
+  {% set notices = get_flashed_messages(with_categories=true) %}
+  {% set pending = notices | selectattr('0', 'equalto', 'confirmation_pending') | list %}
+  {% set errors = notices | selectattr('0', 'equalto', 'error') | list %}
+  {% if pending and not errors %}
+  <main class="subscription-confirmation">
+    <div class="subscription subscription-confirmation-content">
+      <img class="subscription-logo" src="{{ url_for('static', filename='blog_favicon_io/logo-80.webp') }}" width="56" height="56" alt="">
+      <a class="brand" href="{{ blog_url }}" rel="noreferrer">{{ copy.blog_title }}</a>
+      <svg class="subscription-confirmation-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="7" y="13" width="50" height="38" rx="5"></rect>
+        <path d="M9 17l23 18 23-18"></path>
+      </svg>
+      {% for category, message in pending %}
+      <div role="status"><h1 class="subscription-confirmation-message">{{ message }}</h1></div>
+      {% endfor %}
+      <a class="submit subscription-confirmation-back" href="{{ blog_url }}" rel="noreferrer">{{ copy.back_to_blog }}</a>
+    </div>
+  </main>
+  {% else %}
   <main class="subscription" data-native-subscription
         data-blog-language="{{ language }}" data-blog-languages='{{ blog_languages | tojson }}'
         data-subscription-url="{{ subscription_url_encoded }}">
@@ -22,11 +41,9 @@
     <a class="brand" href="{{ blog_url }}" rel="noreferrer">{{ copy.blog_title }}</a>
     <h1>{{ copy.subscription_heading }}</h1>
     <p class="subscription-intro">{{ copy.subscription_intro }}</p>
-    {% with notices = get_flashed_messages(with_categories=true) %}
       {% for category, message in notices %}
       <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
       {% endfor %}
-    {% endwith %}
     <form method="get" action="{{ url_for('blog.blog_subscription_form') }}" class="language-form">
       <label for="subscription-language">{{ copy.language_label }}</label>
       <div class="language-row">
@@ -68,5 +85,6 @@
   <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.querySelector('[data-submit-language]').addEventListener('change', event => event.target.form.requestSubmit());
   </script>
+  {% endif %}
 </body>
 </html>
