@@ -27,7 +27,9 @@ RUN set -eu; \
         uv add --no-sync "Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05"; \
     fi; \
     uv sync --frozen --no-dev --no-editable
-RUN python /tmp/package_static.py /app/src/static /app/src/static-version
+# The host may stage its private build context with umask 077.
+RUN python /tmp/package_static.py /app/src/static /app/src/static-version \
+    && chmod -R a+rX /app/src && chmod 644 /app/uv.lock
 
 FROM base AS runtime
 LABEL io.marinkino.security.managed="true"
