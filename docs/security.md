@@ -136,6 +136,15 @@ zavrne popravljive HIGH/CRITICAL ranljivosti slik. Nedosegljiv pregled ali
 neuspešen test prepreči namestitev kandidata. Major različice Python,
 Redis in JS se menjajo po ročnem preverjanju združljivosti.
 
+When the image lock selects Pillow 13.0.0, the builder uses the
+[upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08)
+for [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9).
+The source archive is pinned by commit and SHA-256. The builder records it in
+the image's runtime lock. OSV and Trivy still gate the release. The final
+image checks required codecs, including AVIF. The workaround is scoped to
+Docker. Once the project lock and the daily upgrade both select a fixed
+stable wheel, remove the source build and its extra native dependencies.
+
 Redis za oba vsebnika dobi lastno kandidatno sliko iz `redis:7-alpine` in
 `configuration/redis/Dockerfile`. Vsak pregled ponovno izvede `apk upgrade
 --no-cache`, da zajame popravke Alpine paketov, tudi kadar uradna Redis
@@ -259,11 +268,18 @@ v `/var/backups/marinkino` in objavljeni za prenos šele po šifriranju.
 v zrcalu ne nadomesti konsistentnega age
 posnetka. Tudi credentials dobijo lokalno 0700 za mape in 0600 za datoteke.
 
-`marinkino_secure:redis` vsebuje datirane RDB posnetke delujočega podatkovnega
-Redisa, ki leži v Docker volumnu zunaj projekta. `redis-cli -e SAVE` pred
-kopiranjem dokonča RDB; med zapisovanjem zadrži Redisove ukaze. Prijavnih sej
-iz teh kopij ne obnavljaj. Če Redis ne deluje, se odsotnost novega posnetka
-zapiše v dnevnik. `marinkino_secure:history` ohrani prepisane/izbrisane datoteke.
+The installed sync requires nonempty environment and account files, at least
+one nonempty media file under each of the five public media roots, a completed
+nonempty `.tar.age` less than 24 hours old and a running main Redis container.
+A dry run checks those prerequisites without issuing Redis SAVE. A real run
+requires SAVE and a nonempty staged RDB before the first upload. SAVE blocks
+Redis commands briefly. The dated snapshot goes to `marinkino_secure:redis`.
+Never restore login sessions from backups. Storage checks repeat before each
+mirror. A failed check exits nonzero and leaves prior transfers intact.
+Check the source mounts and last archive job before retrying. These checks do
+not verify archive decryption or replace a restore test.
+`marinkino_secure:history` preserves overwritten and deleted objects.
+
 Oddaljeni arhivi in zgodovina se ne čistijo samodejno; spremljaj prostor.
 Povezave certifikatov se shranijo z `--links`; enako možnost uporabi ob obnovi.
 
@@ -275,18 +291,14 @@ Povezave certifikatov se shranijo z `--links`; enako možnost uporabi ob obnovi.
 Nobene od teh datotek ne shranjuj v projekt, Git ali isto oblačno kopijo.
 Izguba rclone.conf pomeni izgubo dostopa do celotne šifrirane oblačne kopije;
 za age arhive potrebuješ še backup.agekey. Prstni odtis ni nadomestilo ključev.
-Pred prehodom preveri konfiguracijo in shrani rclone.conf izven Pi. Pred
-odstranitvijo starih kopij preveri tudi prenos, odklepanje in obnovo na drugo
-mesto. Vse varne korake opisujejo [navodila](installation.md#namestitev-na-obstoječem-pi-in-kopije-na-drive).
-
-**Stare nešifrirane skrivnosti ostanejo nešifrirane.** Nova nastavitev jih ne
-pretvori in jih ne briše samodejno. Po preverjeni obnovi preglej mape
-MarinKino, MarinKino-history in MarinKino-redis ter druge izvode zasebnih
-konfiguracij. Odstrani samo stare nešifrirane zasebne datoteke in njihove
-zgodovinske različice, nato izprazni koš. Navadne medije in projekt ohrani.
-Tudi že preneseni šifrirani mediji ostanejo; ne nalagajo se več v crypt.
-Če so bile skrivnosti izpostavljene, jih zamenjaj pri ponudnikih; samo izbris ne
-razveljavi ukradenega žetona. Za Google račun uporabi passkey ali močno 2FA.
+Follow the [installation guide](installation.md) to verify the recovery
+material by restoring to a separate private location. Keep independent
+off-host copies of both recovery files. Rotate any credentials confirmed
+exposed with their providers.
+Keep the existing ordinary and encrypted copies and their histories. The
+owner intentionally retains older objects excluded by current filters.
+These ordinary objects can still contain private metadata. Restrict Drive
+access and protect the account with strong two-factor authentication.
 
 Obnovi najprej v zasebno začasno mapo, nikoli neposredno čez delujočo stran.
 Prejšnja Compose konfiguracija je v `/var/lib/marinkino-security/previous-compose.json`

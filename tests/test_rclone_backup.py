@@ -22,6 +22,11 @@ def backup(tmp_path):
         (ROOT / "scripts/rclone/rclone-sensitive.txt").read_text()
     )
     (project / ".env").write_text("PRIVATE_SETTING=not-for-logs\n")
+    for folder in ("movies", "music", "radio-stories", "memes", "blog_images"):
+        media = project / "data" / folder / "collection"
+        media.mkdir(parents=True)
+        (media / "item.mp4").write_bytes(b"sample")
+    (project / "data/users.json").write_text("{}")
     config = tmp_path / "private rclone.conf"
     config.write_text(
         "[gdrive]\ntype=drive\n\n[marinkino_secure]\ntype=crypt\n"
@@ -51,6 +56,9 @@ def backup(tmp_path):
         "    target.write_text(source.read_text())\n"
         "with open(os.environ['TEST_BACKUP_CALLS'], 'a') as out:\n"
         "    out.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        "if sys.argv[1] == os.environ.get('TEST_LOSE_AFTER'):\n"
+        "    root = Path(os.environ['TEST_BACKUP_CALLS']).parent\n"
+        "    (root / 'Project with spaces/data').rename(root / 'lost')\n"
         "sys.exit(int(os.environ.get('TEST_BACKUP_FAILURE', '0')))\n"
     )
     fake_rclone.chmod(0o755)
@@ -62,10 +70,14 @@ def backup(tmp_path):
         "#!/usr/bin/env python3\n"
         "import os, sys\n"
         "from pathlib import Path\n"
+        "if sys.argv[1] == 'exec':\n"
+        "    Path(os.environ['TEST_BACKUP_CALLS'] + '.save').touch()\n"
+        "    sys.exit(int(os.environ.get('TEST_SAVE_FAILURE', '0')))\n"
         "if sys.argv[1] == 'inspect':\n"
         "    print(os.environ.get('TEST_REDIS_RUNNING', 'false'))\n"
         "elif sys.argv[1] == 'cp':\n"
-        "    Path(sys.argv[-1]).write_bytes(b'CONSISTENT-REDIS-RDB')\n"
+        "    Path(sys.argv[-1]).write_bytes(\n"
+        "        b'' if os.getenv('TEST_EMPTY_RDB') else b'REDIS-sample')\n"
     )
     fake_docker.chmod(0o755)
     fake_timeout = fake_bin / "timeout"
@@ -95,7 +107,7 @@ def backup(tmp_path):
     ).replace("/var/backups/marinkino", str(archives))
     harness.write_text(code)
 
-    def run(*extra, failure=0, redis_running=False, extra_env=None):
+    def run(*extra, failure=0, redis_running=True, extra_env=None):
         result = subprocess.run(
             [
                 "bash",
@@ -126,20 +138,83 @@ def backup(tmp_path):
     return project, run
 
 
+@pytest.mark.parametrize(
+    "missing", ["data", "data/users.json", "data/music", "../archives"]
+)
+def test_missing_source_stops_before_transfers(backup, missing):
+    project, run = backup
+    (project / missing).rename(project.parent / "unavailable")
+    result, calls = run()
+    assert result.returncode != 0
+    assert not calls
+    assert not (project.parent / "calls.jsonl.save").exists()
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["empty", "symlink", "empty-archive", "stale-archive", "no-archive"],
+)
+def test_unusable_source_stops_even_during_preview(backup, scenario):
+    project, run = backup
+    media = project / "data/movies"
+    archive = project.parent / "archives/finished.tar.age"
+    if scenario == "empty":
+        (media / "collection/item.mp4").unlink()
+        (media / "readme.json").write_text("{}")
+    elif scenario == "symlink":
+        media.rename(project.parent / "other")
+        media.symlink_to(project.parent / "other", target_is_directory=True)
+    elif scenario == "empty-archive":
+        archive.write_bytes(b"")
+    elif scenario == "stale-archive":
+        os.utime(archive, (1, 1))
+    else:
+        archive.unlink()
+    result, calls = run("--dry-run")
+    assert result.returncode != 0
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "opts",
+    [
+        {"redis_running": False},
+        {"extra_env": {"TEST_SAVE_FAILURE": "1"}},
+        {"extra_env": {"TEST_EMPTY_RDB": "1"}},
+    ],
+)
+def test_unavailable_redis_snapshot_prevents_uploads(backup, opts):
+    project, run = backup
+    result, calls = run(**opts)
+    assert result.returncode != 0
+    assert not calls
+    assert not list((project.parent / "cache").glob("redis.*"))
+    log = next((project / "cache/logs/rclone").glob("*.log"))
+    assert "exit=0" not in log.read_text()
+
+
+@pytest.mark.parametrize("stage, mirrors", [("copyto", 0), ("sync", 1)])
+def test_media_loss_stops_the_next_mirror(backup, stage, mirrors):
+    _, run = backup
+    result, calls = run(extra_env={"TEST_LOSE_AFTER": stage})
+    assert result.returncode != 0
+    assert sum(call[0] == "sync" for call in calls) == mirrors
+
+
 def test_archives_copy_first_and_mirror_preserves_history_and_symlinks(backup):
     project, run = backup
     result, calls = run()
     assert result.returncode == 0, result.stderr
-    assert [call[0] for call in calls] == ["copy", "sync", "sync"]
+    assert [call[0] for call in calls] == ["copy", "copyto", "sync", "sync"]
     assert calls[0][2] == "marinkino_secure:archives"
     assert calls[0][calls[0].index("--include") + 1] == "*.tar.age"
-    assert calls[1][1:3] == [str(project), "marinkino_secure:project"]
-    assert "--links" in calls[1] and "--copy-links" not in calls[1]
-    assert calls[1][calls[1].index("--backup-dir") + 1].startswith(
+    assert calls[2][1:3] == [str(project), "marinkino_secure:project"]
+    assert "--links" in calls[2] and "--copy-links" not in calls[2]
+    assert calls[2][calls[2].index("--backup-dir") + 1].startswith(
         "marinkino_secure:history/"
     )
-    assert calls[2][1:3] == [str(project), "gdrive:MarinKino"]
-    assert calls[2][calls[2].index("--backup-dir") + 1].startswith(
+    assert calls[3][1:3] == [str(project), "gdrive:MarinKino"]
+    assert calls[3][calls[3].index("--backup-dir") + 1].startswith(
         "gdrive:MarinKino-history/"
     )
     assert all("--delete-excluded" not in call for call in calls)
@@ -149,8 +224,9 @@ def test_archives_copy_first_and_mirror_preserves_history_and_symlinks(backup):
 
 
 def test_dry_run_applies_to_all_transfers(backup):
-    _, run = backup
+    project, run = backup
     result, calls = run("--dry-run")
+    assert not (project.parent / "calls.jsonl.save").exists()
     assert result.returncode == 0
     assert len(calls) == 3 and all("--dry-run=true" in call for call in calls)
 
@@ -184,7 +260,7 @@ def test_environment_cannot_disable_encryption(backup):
         }
     )
     assert result.returncode == 0, result.stderr
-    assert len(calls) == 3
+    assert len(calls) == 4
 
 
 def test_missing_sensitive_manifest_prevents_every_upload(backup):

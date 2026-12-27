@@ -302,7 +302,14 @@ ročnih cron vrstic; setup upravlja načrt in zamenja stare vrstice te skripte.
    lokacija bi zahtevala novo kopiranje. Pred nadaljevanjem preveri tudi
    obstoječe ročne skripte, da zasebnih datotek ne prenašajo brez filtra.
    Prekini prejšnji prenos, če še teče, in prenesi novo kodo. Preveri načrt,
-   preglej izpisano pot dnevnika, nato prenesi kopijo:
+   preglej izpisano pot dnevnika, nato prenesi kopijo.
+
+   Use this sequence on an existing installation with the main Redis
+   container running and a successful archive from the last 24 hours.
+   Check the account file and all five populated media directories first.
+   On initial setup, defer these commands until those prerequisites exist.
+   Install the updated sync script and its matching Python helpers together.
+   Review the preview before authorizing any writes.
 
    ```sh
    sudo bash scripts/rclone/rclone-sync-gdrive.sh --project "$PWD" --dry-run
@@ -389,14 +396,9 @@ ročnih cron vrstic; setup upravlja načrt in zamenja stare vrstice te skripte.
    `secure_backup.py init` (uporabi shranjene ključe) in obnovi backup.agekey.
    Ne izvajaj init z na novo prazno konfiguracijo za obstoječo šifrirano kopijo.
 
-10. Šele po uspešni obnovi preglej navadne mape na Drive: `MarinKino`,
-    `MarinKino-history`, `MarinKino-redis` in morebitne druge kopije .env,
-    credentials ali ključev. Odstrani samo stare nešifrirane zasebne datoteke
-    in njihove zgodovinske različice ter izprazni koš. Medije in običajne
-    datoteke v `MarinKino` in celotno mapo `MarinKino-encrypted` ohrani.
-    Izbris starih kopij ni avtomatiziran. Že preneseni šifrirani mediji se
-    ne brišejo in ne posodabljajo več samodejno.
-    Če so bile skrivnosti izpostavljene drugim, jih zamenjaj pri ponudnikih.
+10. Retain the existing Drive mirrors, archives and histories, including
+    older objects excluded by the current filters. Keep access restricted.
+    Separate approval is required for any change to retained copies.
 
 Vzdrževanje teče ob 03:17, certifikati ob 05:11 in 17:11, Drive ob 07:00 po
 času Pi. Lokalni age arhivi ostanejo 14 dni; zgodovina in arhivi na Drive se

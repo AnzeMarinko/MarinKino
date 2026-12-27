@@ -78,34 +78,43 @@ remote=marinkino_secure
 common=(--config "$config" --cache-dir "$cache" --log-file "$log"
     --log-level NOTICE --stats 5m --stats-one-line --stats-log-level NOTICE
     --checkers 4 --transfers 2 --drive-chunk-size 32M --ask-password=false "--dry-run=$dry_run")
-# Publish dated archives first. Copy retains older remote archives.
-if [[ -d /var/backups/marinkino ]]; then
-    rclone copy /var/backups/marinkino "$remote:archives" \
-        --include '*.tar.age' "${common[@]}"
+archives="/var/backups/marinkino"
+check_sources() {
+    python3 "$helper" check-sources --project "$project" --archives "$archives"
+}
+check_sources
+# Stage the mandatory Redis snapshot before uploading anything. A preview
+# checks availability without issuing SAVE or copying a live database.
+if ! running=$(docker inspect --format '{{.State.Running}}' marinkino-redis) || [[ "$running" != true ]]; then
+    echo 'Backup stopped. Main Redis is unavailable.'
+    exit 1
 fi
-# Redis data lives in a named Docker volume, outside the project mirror.
-if [[ "$dry_run" == false ]] && command -v docker >/dev/null; then
-    running=$(docker inspect --format '{{.State.Running}}' marinkino-redis 2>/dev/null || true)
-    if [[ "$running" == true ]]; then
-        redis_stage=$(mktemp -d "$cache/redis.XXXXXXXX")
-        # SAVE completes the RDB before copying it; the Redis dataset is bounded.
-        timeout 60 docker exec marinkino-redis redis-cli -e SAVE
-        docker cp marinkino-redis:/data/dump.rdb "$redis_stage/redis.rdb"
-        rclone copyto "$redis_stage/redis.rdb" "$remote:redis/$stamp.rdb" "${common[@]}"
-        rm -rf -- "$redis_stage"
-        redis_stage=''
-    else
-        echo 'Redis is not running; no new Redis snapshot was created.'
+if [[ "$dry_run" == false ]]; then
+    redis_stage=$(mktemp -d "$cache/redis.XXXXXXXX")
+    timeout 60 docker exec marinkino-redis redis-cli -e SAVE
+    docker cp marinkino-redis:/data/dump.rdb "$redis_stage/redis.rdb"
+    if [[ ! -s "$redis_stage/redis.rdb" || -L "$redis_stage/redis.rdb" ]]; then
+        echo 'Backup stopped. Missing Redis snapshot.'
+        exit 1
     fi
+fi
+# Publish dated copies first and retain older remote versions.
+rclone copy "$archives" "$remote:archives" --include '*.tar.age' "${common[@]}"
+if [[ "$dry_run" == false ]]; then
+    rclone copyto "$redis_stage/redis.rdb" "$remote:redis/$stamp.rdb" "${common[@]}"
+    rm -rf -- "$redis_stage"
+    redis_stage=''
 fi
 # Preserve replaced/deleted destination files outside the mirror itself.
 # --links stores certificate symlinks without following them.
+check_sources
 rclone sync "$project" "$remote:project" \
     --filter-from "$private_filter" \
     --links --backup-dir "$remote:history/$stamp" \
     --max-delete 500 --modify-window 5s "${common[@]}"
 # Excluded private files already present in the old mirror/history are NOT deleted.
-# Review and remove those old plaintext copies after verifying encrypted recovery.
+# Keep existing excluded objects and history in place per owner policy.
+check_sources
 rclone sync "$project" 'gdrive:MarinKino' \
     --filter-from "$ordinary_filter" \
     --links --backup-dir "gdrive:MarinKino-history/$stamp" \

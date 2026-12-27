@@ -14,9 +14,18 @@ import secrets
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from security_config import atomic_write, directory_descriptor, safe_descriptor
+from security_config import (
+    MEDIA_SUFFIXES,
+    PUBLIC_DIRS,
+    atomic_write,
+    checked_path,
+    directory_descriptor,
+    safe_descriptor,
+    walk_regular,
+)
 
 REMOTE = "marinkino_secure"
 DESTINATION = "gdrive:MarinKino-encrypted"
@@ -168,12 +177,54 @@ def snapshot(source, destination):
     atomic_write(destination, payload, 0o600)
 
 
+def check_sources(project: Path, archives: Path) -> None:
+    """Reject missing or empty storage before rclone can mirror deletions."""
+    data = checked_path(project / "data")
+    for path in (project / ".env", data / "users.json"):
+        if not checked_path(path).is_file() or not path.stat().st_size:
+            raise ValueError("Missing environment or accounts")
+    media_types = MEDIA_SUFFIXES | {".flac", ".avi", ".vob", ".heic"}
+    for name in PUBLIC_DIRS:
+        # Docker can recreate an absent bind source as an empty directory.
+        if not any(
+            path.suffix.lower() in media_types and path.stat().st_size
+            for path in walk_regular(data / name)
+        ):
+            raise ValueError("Missing or empty media source")
+    now = time.time()
+    if not any(
+        not path.is_symlink()
+        and path.is_file()
+        and path.stat().st_size
+        and 0 <= now - path.stat().st_mtime < 24 * 60 * 60
+        for path in checked_path(archives).glob("*.tar.age")
+    ):
+        raise ValueError("No current daily metadata archive")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("init", "check", "snapshot"))
+    parser.add_argument(
+        "action", choices=("init", "check", "snapshot", "check-sources")
+    )
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--project", type=Path)
+    parser.add_argument("--archives", type=Path)
     args = parser.parse_args(argv)
+    if args.action == "check-sources":
+        if args.project is None or args.archives is None:
+            parser.error("Source checks require --project and --archives")
+        try:
+            check_sources(args.project, args.archives)
+        except (ValueError, OSError):
+            print(
+                "Backup stopped. Check storage, accounts, media and the "
+                "daily encrypted archive.",
+                file=sys.stderr,
+            )
+            return 2
+        return 0
     try:
         if args.action == "init":
             initialize(args.config)
