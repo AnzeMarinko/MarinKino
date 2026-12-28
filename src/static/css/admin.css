@@ -121,6 +121,9 @@
 .admin-mail-step > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--admin-accent); background: #e3f0ee; flex-shrink: 0; }
 .admin-mail-step p { color: var(--admin-muted); font-size: .85rem; line-height: 1.6; }
 .admin-register { max-width: 700px; margin: auto; }
+.admin-register .invite-access { display: inline-flex; align-items: center; gap: .65rem; min-height: 44px; font-weight: 600; cursor: pointer; }
+.admin-register .invite-access input { appearance: auto; width: 1.35rem; height: 1.35rem; flex: none; accent-color: #155d64; cursor: pointer; }
+.admin-register .invite-access input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 @media (max-width: 767px) {
     .admin-page { padding: 1.25rem .75rem 2.5rem; }
     .admin-heading { align-items: start; }
