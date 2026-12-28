@@ -27,6 +27,13 @@
         <a class="home-card home-card-memes" href="/memes"><span class="home-card-icon"><i class="bi bi-emoji-smile" aria-hidden="true"></i></span><h3>Šale in navdih</h3><p>Kratki videi in slike za majhno dnevno dozo smeha.</p><div class="home-card-bottom"><span>{{ stats.memes_count }} šal v zbirki</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div></a>
         <a class="home-card home-card-weather" href="/weather"><span class="home-card-icon"><i class="bi bi-cloud-sun" aria-hidden="true"></i></span><h3>Vreme</h3><p>Preveri trenutno vreme in napoved, ko načrtuješ svoj dan.</p><div class="home-card-bottom"><span>Poglej napoved</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div></a>
         <a class="home-card home-card-blog" href="/blog"><span class="home-card-icon"><i class="bi bi-journal-text" aria-hidden="true"></i></span><h3>Blog Sončnice</h3><p>Rože dobrega. Razmišljanja o življenju in hvaležnosti.</p><div class="home-card-bottom"><span>{{ stats.blog_count }} objav</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div></a>
+        {% if show_trees %}
+        <a class="home-card home-card-tree" href="/rodovnik/">
+          <span class="home-card-icon"><img src="{{ url_for('static', filename='rodovnik.png') }}" width="38" height="38" alt=""></span>
+          <div><h3>Rodovnik</h3><p>Raziskuj svoje korenine, poveži sorodnike in shrani družinske zgodbe.</p></div>
+          <span class="home-card-arrow" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
+        </a>
+        {% endif %}
       </div>
     </section>
     <aside class="welcome-film-note"><i class="bi bi-info-circle" aria-hidden="true"></i><p>Podatki o filmih in podnapisi se urejajo tudi samodejno, zato lahko vsebujejo napake, zlasti pri prevodu z umetno inteligenco. Po ogledu bom vesel tvoje ocene ali komentarja.</p></aside>

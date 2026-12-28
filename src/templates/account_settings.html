@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
 {% endblock %}
 {% block account_title %}Uporabniške nastavitve{% endblock %}
-{% block account_description %}Nastavitve računa {{ current_user.id }}, nočna tema, omejitve uporabe in varnost.{% endblock %}
+{% block account_description %}Uporabniško ime <strong class="account-username">{{ current_user.id }}</strong>{% endblock %}
 {% block account_content %}
   <div class="auth-page account-forms account-grid">
     {% if profile_icons is defined %}

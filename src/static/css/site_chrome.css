@@ -20,6 +20,10 @@ html { scroll-padding-top: calc(var(--site-header-height, 77px) + 20px); }
 .site-navbar .navbar-collapse { gap: 1rem; }
 .site-navbar .site-nav-links { gap: .1rem; }
 .site-navbar .nav-link { display: flex; align-items: center; gap: .6rem; color: #5e6d7b; font-size: .85rem; font-weight: 550; padding: .65rem .7rem; border-radius: .65rem; min-height: 44px; }
+.site-navbar .nav-link[href="/rodovnik/"] { gap: .35rem; padding-inline: .5rem; background: #f2f4f6; color: #46566b; font-weight: 600; }
+.site-navbar .nav-link[href="/rodovnik/"]:hover { background: #e4ebf0; }
+.site-navbar .nav-link img { background: white; border-radius: 50%; }
+html[data-admin-night-theme] .site-navbar .nav-link[href="/rodovnik/"] { background: var(--night-raised); }
 .site-navbar .nav-link::after { display: none; }
 .site-navbar .nav-link:hover { background: #f1f6f6; color: var(--site-accent); }
 .site-navbar .nav-link.active { background: #e4f0ef; color: #25656c; font-weight: 700; }

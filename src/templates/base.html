@@ -1,5 +1,22 @@
+{% if not is_for_mail %}
+  {% set public_view = not current_user.is_authenticated or view_as == 'anonymous' %}
+  {% set limited_view = public_view or g.restricted %}
+  {% set show_trees = site_visible and not public_view %}
+  {% set game_view = request.endpoint in ['misc.pod_krinko', 'misc.pod_krinko_limit'] %}
+  {% set blog_brand = not (weather_view or game_view) and (limited_view or blog_view == 'blog') %}
+  {% if game_view %}
+    {% set brand, tagline, brand_url, icons = 'Pod krinko', 'Besedna družabna igra', '/pod_krinko', 'pod_krinko_favicon_io' %}
+  {% elif weather_view %}
+    {% set brand, tagline, brand_url, icons = 'Vreme', 'Vremenska napoved', '/weather', 'weather_favicon_io' %}
+  {% elif blog_brand %}
+    {% set brand, tagline, brand_url, icons = 'Sončnice', 'Rože dobrega', '/blog', 'blog_favicon_io' %}
+  {% else %}
+    {% set brand, tagline, brand_url, icons = 'MarinKino', 'Čas za razvedrilo', '/', 'favicon_io' %}
+  {% endif %}
+  {% set logo = icons ~ '/android-chrome-192x192.png' if game_view or weather_view else 'blog_favicon_io/logo-80.webp' if blog_brand else 'logo.png' %}
+{% endif %}
 <!DOCTYPE html>
-<html lang="{{ mail_language|default('sl') }}" dir="{{ mail_direction|default('ltr') }}">
+<html {% if game_view %}translate="no" class="notranslate" {% endif %}lang="{{ mail_language|default('sl') }}" dir="{{ mail_direction|default('ltr') }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +29,7 @@
   <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/admin_access_clock.js') }}"></script>
   {% endif %}
   {% if not is_for_mail %}
+    {% if game_view %}<meta name="google" content="notranslate">{% endif %}
     {% include "partials/header.html" %}
   {% endif %}
   {% block page_styles %}{% endblock %}

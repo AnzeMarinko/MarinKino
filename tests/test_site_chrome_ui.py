@@ -107,7 +107,7 @@ def test_browser_mobile_menu_layout_and_keyboard(site, browser):
             '.style.height !== ""'
         )
         assert (
-            page.locator(".nav-link[aria-current=page]").inner_text()
+            page.locator(".nav-link[aria-current=page]").inner_text().strip()
             == "Predlogi"
         )
         assert page.evaluate(
@@ -276,3 +276,52 @@ def test_browser_suggestions_without_storage_keep_failed_text(site, browser):
         "Besedilo ostane v odprtem obrazcu."
     )
     assert page.locator("#sendSuggestion").is_enabled()
+
+
+def test_tree_position_and_public_preview(site):
+    from bs4 import BeautifulSoup
+
+    site.app.jinja_env.globals.update(site_visible=True, unread=3)
+    page = BeautifulSoup(site.client.get("/suggestions").data, "html.parser")
+    links = page.select(".site-nav-links a")
+    expected = ["/blog", "/blog/o-blogu", "/blog/o-meni", "/rodovnik/"]
+    assert [a["href"] for a in links[:4]] == expected
+    assert [a["href"] for a in page.select(".site-footer-links a")[:4]] == expected
+    assert links[3].select_one('img[src="/static/rodovnik.png"][alt=""]')
+    assert links[3].select_one(".badge").text == "3"
+    site.app.config["VIEW_AS"] = "anonymous"
+    page = BeautifulSoup(site.client.get("/blog").data, "html.parser")
+    for section in (page.select_one(".site-nav-links"), page.footer):
+        assert section.select_one('a[href="/weather"]')
+        assert section.select_one('a[href="/pod_krinko"][data-game-link]')
+        assert not section.select_one('a[href="/rodovnik/"]')
+
+
+def test_section_shortcuts(site):
+    from bs4 import BeautifulSoup
+    from urllib.parse import urljoin
+
+    site.app.jinja_env.globals.update(site_visible=True, unread=3)
+    for path, start in [("/blog", "/blog"), ("/suggestions", "/")]:
+        page = BeautifulSoup(site.client.get(path).data, "html.parser")
+        manifest = page.select_one('link[rel="manifest"]')["href"]
+        data = site.client.get(manifest).get_json(force=True)
+        assert data["id"] == data["start_url"] == data["scope"] == start
+        for icon in data["icons"]:
+            url = urljoin(manifest, icon["src"])
+            assert site.client.get(url).status_code == 200
+        assert page.select_one('link[rel="apple-touch-icon"]')
+        assert page.select_one('link[rel="icon"]')
+
+
+def test_browser_member_menu_with_tree(site, browser):
+    site.app.jinja_env.globals.update(site_visible=True, unread=3)
+    page = browser.page
+    for width in (320, 390, 1400, 1440, 1660):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.goto(browser.base + "/blog")
+        if width < 1400:
+            page.locator(".site-menu-toggle").click()
+            page.locator("#mainNavbar.show").wait_for()
+        assert page.locator('.site-nav-links a[href="/rodovnik/"]').is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")

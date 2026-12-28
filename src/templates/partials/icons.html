@@ -1,0 +1,11 @@
+<meta name="apple-mobile-web-app-title" content="{{ brand }}">
+<meta name="application-name" content="{{ brand }}">
+<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename=icons ~ '/favicon.ico') }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename=icons ~ '/apple-touch-icon.png') }}">
+{% for size in [16, 32, 192, 512] %}
+  {% set dimensions = size ~ 'x' ~ size %}
+  {% set prefix = 'favicon-' if size < 192 else 'android-chrome-' %}
+  <link rel="icon" type="image/png" sizes="{{ dimensions }}" href="{{ url_for('static', filename=icons ~ '/' ~ prefix ~ dimensions ~ '.png') }}">
+{% endfor %}
+<link rel="manifest" href="{{ url_for('static', filename=icons ~ '/site.webmanifest') }}">
+<link rel="shortcut icon" href="{{ url_for('static', filename=icons ~ '/favicon.ico') }}">

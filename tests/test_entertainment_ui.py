@@ -167,7 +167,7 @@ def browser_page(entertainment):
         page.route("https://openfpcdn.io/**", lambda route: route.fulfill(status=200, body=""))
         page.route("https://meteo.arso.gov.si/**", lambda route: route.abort())
         plotly = os.environ.get("MARINKINO_PLOTLY_PATH")
-        page.route("https://cdn.plot.ly/**", lambda route: route.fulfill(path=plotly, content_type="text/javascript") if plotly else route.abort())
+        page.route("**/static/vendor/plotly.min.js", lambda route: route.fulfill(path=plotly, content_type="text/javascript") if plotly else route.abort())
         yield SimpleNamespace(page=page, context=context, base=f"http://127.0.0.1:{server.server_port}", errors=errors)
         browser.close()
     server.shutdown()
@@ -436,7 +436,7 @@ def test_weather_location_permission_failure_allows_retry(browser_page):
 
 def test_weather_missing_graph_keeps_daily_forecast(browser_page):
     page = browser_page.page
-    page.route("https://cdn.plot.ly/**", lambda route: route.abort())
+    page.route("**/static/vendor/plotly.min.js", lambda route: route.abort())
     page.goto(browser_page.base + "/weather")
     assert "Grafa ni bilo mogoče naložiti" in page.locator("#weatherChartStatus").inner_text()
     assert page.locator(".weather-day:visible").count() == 6
@@ -484,3 +484,46 @@ def test_game_role_suggestions_follow_team_size(browser_page):
     assert page.locator("#nPlayersSlider").input_value() == "5"
     assert page.locator("#nUndercoversSlider").input_value() == "1"
     assert page.locator("#nWhitesSlider").input_value() == "1"
+
+
+@pytest.mark.parametrize(
+    ("path", "icons"),
+    [
+        ("/weather", "weather_favicon_io"),
+        ("/pod_krinko?lang=en", "pod_krinko_favicon_io"),
+        ("/pod_krinko/limit", "pod_krinko_favicon_io"),
+    ],
+)
+def test_guest_sections(entertainment, path, icons):
+    from bs4 import BeautifulSoup
+
+    response = entertainment.client.get(path)
+    assert response.status_code == 200
+    page = BeautifulSoup(response.data, "html.parser")
+    for section in (page.select_one(".site-nav-links"), page.footer):
+        links = {a["href"] for a in section.select("a[href]")}
+        assert {"/blog", "/weather", "/pod_krinko"} <= links
+        assert links.isdisjoint(
+            {"/movies", "/music", "/suggestions", "/rodovnik/"}
+        )
+        assert "film" not in section.get_text().lower()
+    for icon in page.select('head link[rel~="icon"], head link[rel="apple-touch-icon"]'):
+        assert icon["href"].startswith(f"/static/{icons}/")
+        assert entertainment.client.get(icon["href"]).status_code == 200
+    assert page.select_one(".site-brand img")["src"].startswith(
+        f"/static/{icons}/"
+    )
+    if path.startswith("/pod_krinko"):
+        assert page.html["lang"] == "sl"
+        assert page.html["translate"] == "no"
+        assert page.select_one('meta[name="google"][content="notranslate"]')
+        assert not page.select_one('#blog-language-toggle, script[src*="blog_translation"]')
+
+
+def test_guest_game_and_location_requests(entertainment):
+    entertainment.module.fetch_ip_location = Mock(return_value={"name": "Kranj"})
+    client = entertainment.client
+    assert client.get("/weather/current-location").json == {"name": "Kranj"}
+    assert len(client.get("/pod_krinko/new_words").json) == 2
+    entertainment.module.redis_client.incr.return_value = 21
+    assert client.get("/pod_krinko/new_words").status_code == 429

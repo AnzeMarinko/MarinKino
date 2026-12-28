@@ -134,7 +134,15 @@ def resolve():
         or row.get("must_set_password")
     ):
         return {}, 403
-    return profile(current_user.id, row)
+    from profile_icons import COLORS, ICONS
+
+    return profile(current_user.id, row) | {
+        "appearance": {
+            "display_name": row.get("display_name") or current_user.id,
+            "icon": ICONS.get(row.get("profile_icon"), ICONS["person"])[1],
+            "color": COLORS.get(row.get("profile_color"), COLORS["teal"])[1],
+        }
+    }
 
 
 @internal.post("/mail")
@@ -378,6 +386,11 @@ def install(app, csrf, users):
             )
         if request.endpoint in {
             "static",
+            "misc.weather",
+            "misc.weather_current_location",
+            "misc.pod_krinko",
+            "misc.pod_krinko_new_words",
+            "misc.pod_krinko_limit",
             "auth.login",
             "auth.logout",
             "auth.welcome",

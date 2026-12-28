@@ -65,6 +65,8 @@ def deliver(job):
             raise ValueError("Expired notice")
         if row.get("suspended"):
             raise HoldDelivery
+        if body.get("kind") == "feedback" and not row.get("is_admin"):
+            raise ValueError("Administrator access revoked")
         if not payload["critical"]:
             if closing(row) or not (
                 row.get("is_admin") or metadata(users_file)["open"]

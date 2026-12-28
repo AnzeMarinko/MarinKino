@@ -10,6 +10,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="google" content="notranslate">
   <meta name="referrer" content="same-origin">
+  {% set brand, icons = 'Sončnice', 'blog_favicon_io' %}
+  {% include "partials/icons.html" %}
   <title>{{ copy.subscription_heading }} — {{ copy.blog_title }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/blog_subscribe.css') }}">
 </head>

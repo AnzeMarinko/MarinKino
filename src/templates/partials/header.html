@@ -48,6 +48,12 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ og_title if og_title else pagetitle if pagetitle else 'Sončnice - Rože dobrega' }}">
 <meta name="twitter:description" content="{{ og_description if og_description else 'Blog Anžeta Marinka' }}">
+{% elif game_view or weather_view or limited_view %}
+<meta name="description" content="{{ brand }} · {{ tagline }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ brand }}">
+<meta property="og:title" content="{{ pagetitle or brand }}">
+<meta property="og:description" content="{{ tagline }}">
 {% else %}
 <!-- Main MarinKino Pages -->
 <meta name="keywords" content="MarinKino, Filmi, Risanke, Glasba, Šale, Blog, Anže Marinko" />
@@ -61,35 +67,8 @@
 <meta name="twitter:title" content="{{ og_title if og_title else pagetitle if pagetitle else 'MarinKino - Zbirka kvalitetnega digitalnega razvedrila' }}">
 <meta name="twitter:description" content="{{ og_description if og_description else 'Filmi, risanke, glasba in zabava' }}">
 {% endif %}
-{% if weather_view %}
-<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='weather_favicon_io/favicon.ico') }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='weather_favicon_io/apple-touch-icon.png') }}">
-<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='weather_favicon_io/favicon-32x32.png') }}">
-<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='weather_favicon_io/favicon-16x16.png') }}">
-<link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='weather_favicon_io/android-chrome-192x192.png') }}">
-<link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='weather_favicon_io/android-chrome-512x512.png') }}">
-<link rel="shortcut icon" href="{{ url_for('static', filename='weather_favicon_io/favicon.ico') }}">
-{% elif blog_view == "blog" %}
-<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='blog_favicon_io/favicon.ico') }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='blog_favicon_io/apple-touch-icon.png') }}">
-<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='blog_favicon_io/favicon-32x32.png') }}">
-<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='blog_favicon_io/favicon-16x16.png') }}">
-<link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='blog_favicon_io/android-chrome-192x192.png') }}">
-<link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='blog_favicon_io/android-chrome-512x512.png') }}">
-<link rel="manifest" href="{{ url_for('static', filename='blog_favicon_io/site.webmanifest') }}">
-<link rel="shortcut icon" href="{{ url_for('static', filename='blog_favicon_io/favicon.ico') }}">
-{% else %}
-<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon_io/favicon.ico') }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='favicon_io/apple-touch-icon.png') }}">
-<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon_io/favicon-32x32.png') }}">
-<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon_io/favicon-16x16.png') }}">
-<link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='favicon_io/android-chrome-192x192.png') }}">
-<link rel="icon" type="image/png" sizes="512x512" href="{{ url_for('static', filename='favicon_io/android-chrome-512x512.png') }}">
-<link rel="manifest" href="{{ url_for('static', filename='favicon_io/site.webmanifest') }}">
-<link rel="shortcut icon" href="{{ url_for('static', filename='favicon_io/favicon.ico') }}">
-{% endif %}
+{% include "partials/icons.html" %}
 
-<!-- Meta Image Tags -->
 {% if og_image %}
 <meta property="og:image" content="{{ og_image }}">
 <meta property="og:image:secure_url" content="{{ og_image }}">
@@ -99,11 +78,8 @@
     <meta property="og:image:type" content="image/png">
 {% endif %}
 <meta property="og:image:alt" content="{{ og_title if og_title else pagetitle if pagetitle else 'MarinKino' }}">
-{% elif blog_view == 'blog' %}
-<meta property="og:image" content="https://{{ domain }}/static/blog_favicon_io/android-chrome-512x512.png">
-<meta property="og:image:type" content="image/png">
 {% else %}
-<meta property="og:image" content="https://{{ domain }}/static/favicon_io/android-chrome-512x512.png">
+<meta property="og:image" content="https://{{ domain }}/static/{{ icons }}/android-chrome-512x512.png">
 <meta property="og:image:type" content="image/png">
 {% endif %}
 <meta property="og:url" content="https://{{ domain }}{{ request.path }}">

@@ -109,6 +109,17 @@ def test_internal_session_is_private_and_grants_apply_immediately(
     from site_access import change_access
 
     change_access(tmp_path / "users", accounts, True, 12)
+    from profile_icons import COLORS, ICONS
+
+    accounts["x"].update(display_name="Ana", profile_icon="anchor", profile_color="orange")
+    session = client.get("/_internal/rodovnik/session", headers=headers).json
+    assert session["appearance"] == {
+        "display_name": "Ana",
+        "icon": ICONS["anchor"][1],
+        "color": COLORS["orange"][1],
+    }
+    directory = client.get("/_internal/rodovnik/accounts", headers=headers).json
+    assert "appearance" not in directory["accounts"][0]
     assert (
         client.get("/_internal/rodovnik/session", headers=headers).json["uid"]
         == accounts["x"]["site_id"]
@@ -342,4 +353,35 @@ def test_reminders_check_current_window_and_refresh_text(
     assert message["text"] == life.notice_text(c, "reminder")
     c["reverse"] = 1_999_999_890
     with pytest.raises(ValueError):
+        life.deliver(job)
+
+
+def test_feedback_only_reaches_current_admin(tmp_path, monkeypatch):
+    import sys
+    import time
+    from types import SimpleNamespace
+
+    import site_lifecycle as life
+    import site_web
+
+    row = dict(site_id="x", emails=["admin@example.test"], is_admin=True)
+    monkeypatch.setitem(
+        sys.modules, "utils",
+        SimpleNamespace(users={"x": row}, users_file=tmp_path / "users"),
+    )
+    monkeypatch.setitem(sys.modules, "mail_jobs", SimpleNamespace(_deliver=None))
+    monkeypatch.setattr(site_web, "call", lambda *args: {"eligible": True})
+    monkeypatch.setenv("SITE_MAIL_MODE", "fixture")
+    monkeypatch.setenv("SITE_ISOLATED", "1")
+    body = dict(subject="Rodovnik", kind="feedback", text="Ana · Test", key="abc")
+    job = dict(
+        id="feedback",
+        created_at=time.time(),
+        payload=dict(uid="x", body=body, critical=False),
+    )
+    life.deliver(job)
+    mail = json.loads((tmp_path / "isolated-mail/feedback.json").read_text())
+    assert mail["to"] == "admin@example.test" and mail["text"] == body["text"]
+    row["is_admin"] = False
+    with pytest.raises(ValueError, match="revoked"):
         life.deliver(job)

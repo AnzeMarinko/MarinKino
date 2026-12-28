@@ -1,25 +1,46 @@
 {% set has_blog_header = blog_translation_urls and not is_for_mail %}
-{% set public_view = not current_user.is_authenticated or view_as == 'anonymous' %}
-{% set blog_brand = public_view or blog_view == 'blog' %}
 {% set admin_view = current_user.is_authenticated and current_user.is_admin and view_as != 'anonymous' and view_as not in ['user','restricted'] %}
 {% set path = request.path %}
 <a class="site-skip-link" href="#main-content">Preskoči na vsebino</a>
 <header id="blog-site-header" class="site-header {{ 'site-header-static' if is_music else '' }}">
   <nav class="navbar navbar-expand-xxl site-navbar" aria-label="Glavna navigacija">
     <div class="container-fluid site-nav-inner">
-      <a class="navbar-brand site-brand" href="{{ '/blog' if blog_brand else '/' }}" aria-label="{{ 'Sončnice' if blog_brand else 'MarinKino' }} · začetna stran">
-        <img src="{{ url_for('static', filename='blog_favicon_io/logo-80.webp' if blog_brand else 'logo.png') }}" width="38" height="38" alt="">
-        <span><strong>{{ 'Sončnice' if blog_brand else 'MarinKino' }}</strong><small>{{ 'Rože dobrega' if blog_brand else 'Čas za razvedrilo' }}</small></span>
+      <a class="navbar-brand site-brand" href="{{ brand_url }}" aria-label="{{ brand }} · začetna stran">
+        <img src="{{ url_for('static', filename=logo) }}" width="38" height="38" alt="">
+        <span><strong>{{ brand }}</strong><small>{{ tagline }}</small></span>
       </a>
-      {% include "partials/language_selector.html" %}
+      {% if not game_view %}{% include "partials/language_selector.html" %}{% endif %}
       <button class="navbar-toggler site-menu-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Odpri glavni meni"><i class="bi bi-list" aria-hidden="true"></i><span>Meni</span></button>
       <div class="collapse navbar-collapse" id="mainNavbar">
         <ul class="navbar-nav site-nav-links me-auto">
-          {% set links = [('/blog', 'Blog', 'journal-text'), ('/blog/o-blogu', 'O blogu', 'sun'), ('/blog/o-meni', 'O avtorju', 'person')] if public_view or g.restricted else [('/blog', 'Blog', 'journal-text'), ('/movies', 'Filmi', 'film'), ('/memes', 'Šale', 'emoji-smile'), ('/music', 'Glasba', 'music-note-beamed'), ('/radio-stories', 'Otroški radio', 'broadcast'), ('/weather', 'Vreme', 'cloud-sun'), ('/pod_krinko', 'Pod krinko', 'incognito'), ('/suggestions', 'Predlogi', 'lightbulb')] %}
+          {% set links = [('/blog', 'Blog', 'journal-text')] %}
+          {% if limited_view or show_trees %}
+            {% set links = links + [('/blog/o-blogu', 'O blogu', 'sun'), ('/blog/o-meni', 'O avtorju', 'person')] %}
+          {% endif %}
+          {% if show_trees %}
+            {% set links = links + [('/rodovnik/', 'Rodovnik', none)] %}
+          {% endif %}
+          {% if not limited_view %}
+            {% set links = links + [('/movies', 'Filmi', 'film'), ('/memes', 'Šale', 'emoji-smile'), ('/music', 'Glasba', 'music-note-beamed'), ('/radio-stories', 'Otroški radio', 'broadcast')] %}
+          {% endif %}
+          {% set links = links + [('/weather', 'Vreme', 'cloud-sun'), ('/pod_krinko', 'Pod krinko', 'incognito')] %}
+          {% if not limited_view %}
+            {% set links = links + [('/suggestions', 'Predlogi', 'lightbulb')] %}
+          {% endif %}
           {% for href, label, icon in links %}
-          {% set active = (path == href or path.startswith(href + '/')) and not (public_view and href == '/blog' and path in ['/blog/o-blogu', '/blog/o-meni']) %}
-          <li class="nav-item"><a class="nav-link {{ 'active' if active else '' }}" href="{{ href }}" {% if active %}aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></a></li>
-          {% endfor %}{% if site_visible %}<li class="nav-item"><a class="nav-link" href="/rodovnik/">Rodovnik{% if unread %} <span class="badge text-bg-primary" aria-label="Neprebrano">{{ unread }}</span>{% endif %}</a></li>{% endif %}
+          {% set active = (path == href or path.startswith(href + '/')) and not ((limited_view or show_trees) and href == '/blog' and path in ['/blog/o-blogu', '/blog/o-meni']) %}
+          <li class="nav-item">
+            <a class="nav-link {{ 'active' if active else '' }}" href="{{ href }}" {% if active %}aria-current="page"{% endif %} {% if href == '/pod_krinko' %}translate="no" data-game-link{% endif %}>
+              {% if href == '/rodovnik/' %}
+              <img src="{{ url_for('static', filename='rodovnik.png') }}" width="20" height="20" alt="">
+              {% else %}
+              <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+              {% endif %}
+              <span>{{ label }}</span>
+              {%- if href == '/rodovnik/' and unread %}<span class="badge text-bg-primary" aria-label="Neprebrano">{{ unread }}</span>{% endif -%}
+            </a>
+          </li>
+          {% endfor %}
         </ul>
         <div class="site-nav-account">
           {% if fullscreenbutton %}<button type="button" class="site-nav-button" id="fullscreen-toggle" data-action="fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Celozaslonsko</button>{% endif %}

@@ -23,6 +23,14 @@
     });
     const copyButton = document.querySelector('[data-copy-url]');
     if (copyButton) {
+        // Keep the game on the original site even when the blog is proxied.
+        if (isTranslatedSite) {
+            const source = decodeURIComponent(copyButton.dataset.copyUrl);
+            const game = new URL('/pod_krinko', source);
+            document.querySelectorAll('a[data-game-link]').forEach((link) => {
+                link.href = game.href;
+            });
+        }
         // Shared native URLs open the requested free translation. On Google's
         // proxy the source is rendered normally, so this cannot redirect back.
         if (!isTranslatedSite && selectedLanguage() !== 'sl') {

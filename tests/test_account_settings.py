@@ -52,6 +52,7 @@ def account(auth):
 def test_settings_default_and_account_scoped_persistence(account):
     page = account.client.get("/account/settings")
     assert page.status_code == 200
+    assert 'Uporabniško ime <strong class="account-username">alice</strong>' in page.text
     assert "23:00" in page.text and "05:00" in page.text
     assert 'action="/password/change"' in page.text
     assert 'action="/account/email"' in page.text
@@ -494,3 +495,12 @@ def test_random_profile_choices_preserve_existing_preferences(monkeypatch):
     user.pop("profile_color")
     assert assign_missing_profile_choices(user)
     assert user == {"profile_icon": "bike", "profile_color": "navy"}
+
+
+def test_index_tree_card_follows_navigation_access(account):
+    account.app.jinja_env.globals["show_trees"] = True
+    page = account.client.get("/profile-preview").text
+    assert 'class="home-card home-card-tree" href="/rodovnik/"' in page
+    assert 'src="/static/rodovnik.png"' in page
+    account.app.jinja_env.globals["show_trees"] = False
+    assert "home-card-tree" not in account.client.get("/profile-preview").text

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <link href="{{ url_for('static', filename='css/pod_krinko.css') }}" rel="stylesheet"/>
-<link href="{{ url_for('static', filename='pod_krinko_favicon_io/favicon.ico') }}" rel="icon"/>
+
 <main class="game" data-bs-theme="dark" id="podKrinko">
  <div class="pk-ambience" aria-hidden="true">
   <span class="pk-ambient-glow pk-ambient-glow-one"></span>
@@ -15,10 +15,7 @@
   <noscript><p class="pk-message">Za igro Pod krinko omogoči JavaScript. Igra uporablja eno skupno napravo; igralci si jo izmenjujejo.</p></noscript>
   <header class="pk-header">
    <a aria-label="Pod krinko, začetna stran" class="pk-brand" href="/pod_krinko">
-    <span class="pk-brand-icon">
-     <i aria-hidden="true" class="bi bi-incognito">
-     </i>
-    </span>
+    <img class="pk-brand-icon" src="{{ url_for('static', filename=logo) }}" width="48" height="48" alt="">
     <span>
      Pod krinko
      <span class="pk-eyebrow">
