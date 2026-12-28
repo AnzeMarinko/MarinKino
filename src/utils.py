@@ -114,7 +114,7 @@ def is_current_admin_view(user):
         user.is_authenticated
         and user.is_admin
         and session.get("view_as", None) != "anonymous"
-        and session.get("view_as", None) != "user"
+        and session.get("view_as", None) not in {"user", "restricted"}
     )
 
 
@@ -140,12 +140,14 @@ def send_mail(
     html="",
     batch_id="",
     blog=False,
+    rodovnik=False,
+    illustration=False,
 ):
     """Send email using Gmail SMTP"""
     msg = EmailMessage()
 
     msg["From"] = (
-        f"{'Rože dobrega' if blog else 'MarinKino'}"
+        f"{'Rože dobrega' if blog else 'Rodovnik' if rodovnik else 'MarinKino'}"
         f" <{os.getenv('MAIL_SENDER')}>"
     )
     msg["To"] = ", ".join(to) if isinstance(to, list) else to
@@ -161,6 +163,14 @@ def send_mail(
 
     if html:
         msg.add_alternative(html, subtype="html")
+        if rodovnik and illustration:
+            msg.get_payload()[-1].add_related(
+                pathlib.Path(__file__).with_name("lipa.png").read_bytes(),
+                maintype="image",
+                subtype="png",
+                cid="<lipa>",
+                disposition="inline",
+            )
 
     recipients = []
     for field in (to, cc, bcc):

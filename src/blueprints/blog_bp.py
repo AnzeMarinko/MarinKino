@@ -104,7 +104,13 @@ def blog_timestamp(blog):
 def blog_list():
     posts = load_blog_posts()
     # Filter published posts for non-admin users
-    if not (current_user.is_authenticated and current_user.is_admin):
+    from flask import session
+
+    if not (
+        current_user.is_authenticated
+        and current_user.is_admin
+        and session.get("view_as") not in {"user", "restricted", "anonymous"}
+    ):
         posts = {k: v for k, v in posts.items() if v.get("published", False)}
     # Sort by date descending
     sorted_posts = sorted(posts.values(), key=blog_timestamp, reverse=True)
@@ -537,7 +543,13 @@ def blog_post(post_id):
     if not post:
         abort(404)
 
-    if not post.get("published", False) and not current_user.is_authenticated:
+    from flask import g
+
+    if not post.get("published", False) and (
+        not current_user.is_authenticated
+        or g.get("restricted")
+        or g.get("as_guest")
+    ):
         return (
             render_template(
                 "blog_in_preparation.html",
@@ -625,6 +637,31 @@ def blog_post(post_id):
 
 @blog_bp.route("/blog/image/<file_name>")
 def blog_image_file(file_name):
+    from flask import g
+
+    if "site_internal" in current_app.blueprints and (
+        not current_user.is_authenticated
+        or g.get("restricted")
+        or g.get("as_guest")
+    ):
+        names = set()
+        for post in load_blog_posts().values():
+            if post.get("published"):
+                for image in post_gallery(post):
+                    names.update([image["filename"], image.get("thumbnail")])
+                names.update(
+                    re.findall(
+                        r"""/blog/image/([^\s)"'<>]+)""",
+                        post.get("content", ""),
+                    )
+                )
+        if file_name not in names and not any(
+            variant["filename"] == file_name
+            for name in names
+            if name
+            for variant in image_sources(name)["srcset"]
+        ):
+            abort(404)
     mimetype = {
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",

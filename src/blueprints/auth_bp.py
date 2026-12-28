@@ -21,6 +21,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import site_access
 from device_sessions import MAX_ADMIN_DEVICES, MAX_DEVICES, DeviceSessionStore
 from mail_jobs import queue_mail
 from profile_icons import COLORS, ICONS, assign_missing_profile_choices
@@ -101,11 +102,21 @@ def load_device_user(user_id):
         <= datetime.now(timezone.utc).timestamp() - started
         < SESSION_ABSOLUTE_LIFETIME_SECONDS
         and user_id in users
+        and not site_access.blocked(users[user_id])
+        and (site_access.enabled() or site_access.additional(users[user_id]))
         and session.get("credential_version")
         == users[user_id].get("credential_version", "")
         and isinstance(device_id, str)
         and device_id
-        and device_sessions.touch(user_id, device_id)
+        and (
+            device_sessions.active(user_id, device_id)
+            if request.endpoint in {"site.badge", "static"}
+            or (
+                request.endpoint == "site_internal.resolve"
+                and request.headers.get("X-Rodovnik-Poll") == "1"
+            )
+            else device_sessions.touch(user_id, device_id)
+        )
     ):
         session.permanent = True
         return User(user_id)
@@ -236,6 +247,11 @@ def login():
                 password,
             )
             and username in users
+            and not site_access.blocked(users[username])
+            and (
+                site_access.enabled()
+                or site_access.additional(users[username])
+            )
             and _admin_second_factor(username)
         ):
             previous_user_id = session.get("_user_id")
@@ -282,6 +298,12 @@ def login():
             )
             session.permanent = True
             auth_stat("login", username)
+            if site_access.enabled():
+                from site_web import after_login
+
+                response = after_login(username, users[username], users_file)
+                if response is not None:
+                    return response
             if users[username].get("must_change_password"):
                 return redirect(url_for("auth.change_password"))
             next_url = request.args.get("next", "")
@@ -325,7 +347,7 @@ def register():
         username = request.form["username"].strip()
         email = request.form["email"].strip()
         email2 = request.form.get("email2", "").strip()
-        if username in users:
+        if username in users or site_access.reserved(users_file, username):
             error = "Uporabniško ime zasedeno!"
         elif find_user_by_email(email, dict(users)) is not None:
             error = f"E-naslov {email} je že registriran!"
@@ -354,6 +376,7 @@ def register():
             with locked_path(users_file):
                 if (
                     username in users
+                    or site_access.reserved(users_file, username)
                     or find_user_by_email(email, dict(users)) is not None
                     or find_user_by_email(email2, dict(users)) is not None
                 ):
@@ -372,6 +395,12 @@ def register():
                     "incoming_date": date.today().isoformat(),
                     "first_login": True,
                 }
+                if site_access.enabled():
+                    users[username].update(
+                        site_access.identity(
+                            request.form.get("rodovnik_only") == "on"
+                        )
+                    )
                 assign_missing_profile_choices(users[username])
                 save_users()
             setup_link = (
@@ -634,6 +663,10 @@ def change_password():
         _remove_bootstrap_password(current_user.id)
         _logout_current_device()
         flash("Geslo je bilo spremenjeno. Ponovno se prijavite.", "success")
+        if session.get("site_next"):
+            return redirect(
+                url_for("auth.login", next=session.pop("site_next"))
+            )
         return redirect(url_for("auth.login"))
 
     return render_template("change_password.html")
@@ -647,6 +680,16 @@ def account_preferences():
             "night_theme", DEFAULT_NIGHT_THEME
         )
     user_data = users.get(current_user.get_id(), {})
+    if (
+        not site_access.additional(user_data)
+        or session.get("view_as") == "restricted"
+    ):
+        preferences = {"enabled": False}
+        user_data = {
+            key: value
+            for key, value in user_data.items()
+            if key != "usage_lock"
+        }
     icon = user_data.get("profile_icon", "person")
     color = user_data.get("profile_color", "teal")
     return {
@@ -667,6 +710,10 @@ def account_preferences():
 def account_settings():
     if request.method == "POST":
         section = request.form.get("settings_section", "night_theme")
+        if section != "profile" and not site_access.additional(
+            users[current_user.id]
+        ):
+            return "", 403
         if section == "profile":
             name = request.form.get("display_name", "").strip()
             icon = request.form.get("profile_icon", "")

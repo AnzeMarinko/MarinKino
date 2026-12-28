@@ -207,15 +207,20 @@ def admin_logs():
     if lines not in {"100", "200"} or days not in {"3", "all"}:
         abort(400)
     status_sources = {
-        "maintenance", "cloud-encryption", "containers", "fail2ban",
-        "fail2ban-ssh", "fail2ban-app", "backups",
+        "maintenance",
+        "cloud-encryption",
+        "containers",
+        "fail2ban",
+        "fail2ban-ssh",
+        "fail2ban-app",
+        "backups",
     }
     if (
         not source["available"]
         or source["id"] in status_sources
         or source["text"] == "Dnevnik je prazen."
     ):
-        system_log = "\n".join(source["text"].splitlines()[-int(lines):])
+        system_log = "\n".join(source["text"].splitlines()[-int(lines) :])
     else:
         system_log = filter_log_text(
             source["text"], int(lines), None if days == "all" else 3
@@ -263,7 +268,9 @@ def admin_panel():
         "admin.html",
         pagetitle="MarinKino - Nadzorna plošča",
         emails=", ".join(
-            email for user in users.values() for email in user.get("emails", [])
+            email
+            for user in users.values()
+            for email in user.get("emails", [])
         ),
         users_count=len(users),
         **statistics,
@@ -277,7 +284,7 @@ def set_view_as(view_mode):
     if not current_user.is_authenticated or not current_user.is_admin:
         return redirect(url_for("home"))
 
-    if view_mode in ["anonymous", "user", "admin"]:
+    if view_mode in ["anonymous", "user", "admin", "restricted"]:
         session["view_as"] = view_mode
     else:
         session.pop("view_as", None)

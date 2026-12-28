@@ -1,0 +1,37 @@
+{% extends "admin_base.html" %}
+{% block admin_title %}Rodovnik in dostop{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro password() %}<label>Potrdi z geslom <input type="password" autocomplete="current-password" name="password" required></label>{% endmacro %}
+{% block admin_content %}
+<section class="admin-panel"><h2>Dostop do Rodovnika</h2>
+<form method="post">{{ csrf() }}<input type="hidden" name="version" value="{{ state.version }}">
+<select name="audience" aria-label="Kdo lahko odpre Rodovnik"><option value="admin">Samo administrator</option><option value="all" {% if state.open %}selected{% endif %}>Vsi prijavljeni uporabniki</option></select>
+{{ password() }}<button name="action" value="audience">Shrani</button></form>
+{% for view,label in [('anonymous','Odjavljen'),('restricted','Samo Rodovnik'),('user','Vse vsebine'),('admin','Administrator')] %}
+<form method="post" class="d-inline" action="/admin/set-view-as/{{ view }}">{{ csrf() }}<button>{{ label }}</button></form>{% endfor %}
+</section>
+{% for member in members if not member.admin %}
+<section class="admin-panel"><h2>{{ member.name }}</h2>
+<form method="post">{{ csrf() }}<input type="hidden" name="uid" value="{{ member.uid }}">
+{% if member.closure in ["review","failed","uncertain"] %}<p role="alert">Začetek izbrisa ni potrjen. Pred morebitnim novim postopkom preveri pošto in posledice.</p><input type="hidden" name="window" value="{{ member.window }}">{{ password() }}<button name="action" value="dismiss">Zaključi neuspešen poskus brez izbrisa</button></form>
+<form method="post">{{ csrf() }}<input type="hidden" name="uid" value="{{ member.uid }}">{% endif %}
+{% if member.closure and member.closure not in ["review","failed","uncertain"] %}<p>Stanje postopka izbrisa · {{ member.closure }}</p>
+{% if member.closure in ["active","extending"] %}<input type="hidden" name="impact" value="{{ member.window }}">{{ password() }}<button name="action" value="reverse">Prekliči izbris</button>{% endif %}
+{% else %}
+<label><input name="additional" type="checkbox" {% if member.grant %}checked{% endif %}> Dodatne vsebine</label>
+<label><input name="suspended" type="checkbox" {% if member.suspended %}checked{% endif %}> Začasno ustavi račun</label>
+<button name="action" value="grants">Shrani pravice</button><button name="action" value="preview">Preveri posledice izbrisa</button>{% endif %}</form>
+{% if focus==member.name and impact %}
+{% for tree in impact.trees %}<p>Drevo {{ tree.id }} · {{ 'izbris' if tree.outcome=='delete' else 'ostane' }} · {{ tree.people }} oseb · {{ tree.files }} datotek · člani {% for m in members if m.uid in tree.members %}{{ m.name }} {% endfor %}</p>{% endfor %}
+{% if impact.locked %}<p role="alert">Pred izbrisom dokončaj ali prekliči odprto združevanje dreves.</p>{% elif can_close and state.open %}<form method="post">{{ csrf() }}<input type="hidden" name="uid" value="{{ member.uid }}"><input type="hidden" name="impact" value="{{ impact.impact }}">{{ password() }}<button name="action" value="start">Začni postopek izbrisa</button></form>{% endif %}
+{% endif %}</section>{% endfor %}
+<section class="admin-panel"><h2>Obdelave in varnostne kopije</h2>
+{% if not health %}<p>Podatki o strežniku in kopijah niso na voljo ali so zastareli.</p>{% else %}{% for k,v in health.items() %}<p>{{ k }} · {{ v }}</p>{% endfor %}{% endif %}
+{% if operations %}
+<p>Čakalna vrsta · {{ operations.depth }} · {{ operations.worker }}</p>
+<form method="post">{{ csrf() }}<button name="action" value="pause">Ustavi nove obdelave</button><button name="action" value="resume">Nadaljuj</button></form>
+{% for job in operations.jobs %}<form method="post">{{ csrf() }}<input type="hidden" name="job" value="{{ job.id }}">{{ job.kind }} · {{ job.status }} <button name="action" value="cancel">Prekliči</button></form>{% endfor %}
+{% if not operations.fresh %}<p>Statistika ni na voljo ali je zastarela.</p>{% endif %}
+{% for item in operations.stats %}<p>{{ item }}</p>{% endfor %}
+{% else %}<p>Podatki Rodovnika trenutno niso dostopni.</p>{% endif %}
+</section>{% endblock %}

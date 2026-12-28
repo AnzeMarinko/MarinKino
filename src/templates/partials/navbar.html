@@ -1,7 +1,7 @@
 {% set has_blog_header = blog_translation_urls and not is_for_mail %}
 {% set public_view = not current_user.is_authenticated or view_as == 'anonymous' %}
 {% set blog_brand = public_view or blog_view == 'blog' %}
-{% set admin_view = current_user.is_authenticated and current_user.is_admin and view_as != 'anonymous' and view_as != 'user' %}
+{% set admin_view = current_user.is_authenticated and current_user.is_admin and view_as != 'anonymous' and view_as not in ['user','restricted'] %}
 {% set path = request.path %}
 <a class="site-skip-link" href="#main-content">Preskoči na vsebino</a>
 <header id="blog-site-header" class="site-header {{ 'site-header-static' if is_music else '' }}">
@@ -15,11 +15,11 @@
       <button class="navbar-toggler site-menu-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Odpri glavni meni"><i class="bi bi-list" aria-hidden="true"></i><span>Meni</span></button>
       <div class="collapse navbar-collapse" id="mainNavbar">
         <ul class="navbar-nav site-nav-links me-auto">
-          {% set links = [('/blog', 'Blog', 'journal-text'), ('/blog/o-blogu', 'O blogu', 'sun'), ('/blog/o-meni', 'O avtorju', 'person')] if public_view else [('/blog', 'Blog', 'journal-text'), ('/movies', 'Filmi', 'film'), ('/memes', 'Šale', 'emoji-smile'), ('/music', 'Glasba', 'music-note-beamed'), ('/radio-stories', 'Otroški radio', 'broadcast'), ('/weather', 'Vreme', 'cloud-sun'), ('/pod_krinko', 'Pod krinko', 'incognito'), ('/suggestions', 'Predlogi', 'lightbulb')] %}
+          {% set links = [('/blog', 'Blog', 'journal-text'), ('/blog/o-blogu', 'O blogu', 'sun'), ('/blog/o-meni', 'O avtorju', 'person')] if public_view or g.restricted else [('/blog', 'Blog', 'journal-text'), ('/movies', 'Filmi', 'film'), ('/memes', 'Šale', 'emoji-smile'), ('/music', 'Glasba', 'music-note-beamed'), ('/radio-stories', 'Otroški radio', 'broadcast'), ('/weather', 'Vreme', 'cloud-sun'), ('/pod_krinko', 'Pod krinko', 'incognito'), ('/suggestions', 'Predlogi', 'lightbulb')] %}
           {% for href, label, icon in links %}
           {% set active = (path == href or path.startswith(href + '/')) and not (public_view and href == '/blog' and path in ['/blog/o-blogu', '/blog/o-meni']) %}
           <li class="nav-item"><a class="nav-link {{ 'active' if active else '' }}" href="{{ href }}" {% if active %}aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></a></li>
-          {% endfor %}
+          {% endfor %}{% if site_visible %}<li class="nav-item"><a class="nav-link" href="/rodovnik/">Rodovnik{% if unread %} <span class="badge text-bg-primary" aria-label="Neprebrano">{{ unread }}</span>{% endif %}</a></li>{% endif %}
         </ul>
         <div class="site-nav-account">
           {% if fullscreenbutton %}<button type="button" class="site-nav-button" id="fullscreen-toggle" data-action="fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> Celozaslonsko</button>{% endif %}
@@ -29,9 +29,9 @@
             <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="siteAccountToggle">
               {% if admin_view %}<li><a class="dropdown-item" href="/admin"><i class="bi bi-grid" aria-hidden="true"></i> Nadzorna plošča</a></li><li><a class="dropdown-item" href="/admin/register"><i class="bi bi-person-plus" aria-hidden="true"></i> Povabi uporabnika</a></li><li><hr class="dropdown-divider"></li>{% endif %}
               <li><a class="dropdown-item" href="/account/settings"><i class="bi bi-gear" aria-hidden="true"></i> Uporabniške nastavitve</a></li>
-              <li><a class="dropdown-item" href="/health"><i class="bi bi-heart-pulse" aria-hidden="true"></i> Zdravje</a></li>
+              {% if not g.restricted %}<li><a class="dropdown-item" href="/health"><i class="bi bi-heart-pulse" aria-hidden="true"></i> Zdravje</a></li>
               <li><a class="dropdown-item" href="/account/history"><i class="bi bi-clock-history" aria-hidden="true"></i> Zgodovina</a></li>
-              <li><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item site-signout" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Odjava</button></form></li>
+              {% endif %}<li><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item site-signout" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Odjava</button></form></li>
             </ul>
           </div>
           {% else %}<span class="site-guest-greeting">Bog daj <span id="greeting">dober dan</span></span><a href="/login" class="site-login"><i class="bi bi-person" aria-hidden="true"></i> Prijava</a>{% endif %}

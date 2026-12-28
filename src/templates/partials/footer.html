@@ -1,5 +1,5 @@
 {% set public_view = not current_user.is_authenticated or view_as == 'anonymous' %}
-{% set blog_brand = public_view or blog_view == 'blog' %}
+{% set blog_brand = g.restricted or public_view or blog_view == 'blog' %}
 <footer class="site-footer">
   <div class="site-footer-inner">
     <div class="site-footer-grid">
@@ -10,7 +10,7 @@
       </div>
       <nav aria-label="Povezave v nogi"><h2>{{ 'Razišči' if blog_brand else 'Za dober večer' }}</h2><ul class="site-footer-links">
         {% if blog_brand %}<li><a href="/blog">Vsi zapisi</a></li><li><a href="/blog/o-blogu">O blogu</a></li><li><a href="/blog/o-meni">O avtorju</a></li>{% else %}<li><a href="/movies">Filmi in risanke</a></li><li><a href="/music">Glasba</a></li><li><a href="/radio-stories">Otroški radio</a></li><li><a href="/memes">Šale in navdih</a></li><li><a href="/pod_krinko">Pod krinko</a></li>{% endif %}
-      </ul></nav>
+{% if site_visible %}<li class="nav-item"><a class="nav-link" href="/rodovnik/">Rodovnik{% if unread %} <span class="badge text-bg-primary" aria-label="Neprebrano">{{ unread }}</span>{% endif %}</a></li>{% endif %}      </ul></nav>
       <div><h2>Ostanimo povezani</h2><p>Avtor in vzdrževanje<br><strong>Anže Marinko</strong></p>
         <div class="site-footer-socials"><a href="mailto:anze@anzemarinko.si" aria-label="Pošlji e-pošto"><i class="bi bi-envelope" aria-hidden="true"></i></a><a href="https://www.facebook.com/anze.marinko" target="_blank" rel="noopener noreferrer" aria-label="Anže na Facebooku"><i class="bi bi-facebook" aria-hidden="true"></i></a><a href="https://www.instagram.com/anzemarinko96/" target="_blank" rel="noopener noreferrer" aria-label="Anže na Instagramu"><i class="bi bi-instagram" aria-hidden="true"></i></a><a href="https://github.com/AnzeMarinko/MarinKino" target="_blank" rel="noopener noreferrer" aria-label="MarinKino na GitHubu"><i class="bi bi-github" aria-hidden="true"></i></a></div>
       </div>

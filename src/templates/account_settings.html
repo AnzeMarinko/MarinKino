@@ -11,6 +11,7 @@
     {% if profile_icons is defined %}
       {% include "partials/profile_settings.html" %}
     {% endif %}
+    {% if not g.restricted %}
     <section class="admin-panel" aria-labelledby="night-title">
       <h2 id="night-title">Nočna tema</h2>
       <p class="auth-description">Samodejni preklop uporablja lokalno uro naprave. Privzeto se tema stemni ob 23:00 in posvetli ob 05:00.</p>
@@ -56,6 +57,7 @@
         <button class="auth-secondary" type="submit">Uporabi privzeti zaklep (00:00–05:00)</button>
       </form>
     </section>
+    {% endif %}
     <section class="admin-panel" aria-labelledby="email-title">
       <h2 id="email-title">Spremeni e-naslov</h2>
       <p class="auth-description">Glavni e-naslov: <strong>{{ current_user.emails|default([])|first|default('Ni nastavljen') }}</strong>. Novi naslov začne veljati po potrditvi povezave, poslane na novi naslov. Dodatni naslovi ostanejo shranjeni.</p>
@@ -66,6 +68,8 @@
         <button class="auth-primary" type="submit">Pošlji potrditveno povezavo</button>
       </form>
     </section>
+    {% if site_enabled %}<section class="admin-panel"><h2>Prijavljene naprave</h2>
+    <form method="post" action="/account/devices/revoke"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary">Odjavi druge naprave</button></form></section>{% endif %}
     <section class="admin-panel" aria-labelledby="password-title">
       <h2 id="password-title">Spremeni geslo</h2>
       <p class="auth-description">Po spremembi gesla se vse naprave odjavijo. Ponovno se prijavi z novim geslom.</p>

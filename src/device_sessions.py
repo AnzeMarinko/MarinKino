@@ -88,9 +88,30 @@ class DeviceSessionStore:
             previous_device_id=previous_device_id,
         )
 
+    def active(self, user_id, device_id):
+        score = self._redis.zscore(self.key(user_id), device_id)
+        return (
+            score is not None
+            and float(score) > self._redis.time()[0] - DEVICE_IDLE_SECONDS
+        )
+
     def touch(self, user_id: str, device_id: str) -> bool:
         """Refresh an active device; never restore expired or revoked IDs."""
         return self._refresh(user_id, device_id, allow_new=False)
+
+    def revoke_others(self, user_id: str, device_id: str) -> None:
+        self._redis.eval(
+            """
+            local devices=redis.call('ZRANGE',KEYS[1],0,-1)
+            for _,id in ipairs(devices) do
+                if id~=ARGV[1] then redis.call('ZREM',KEYS[1],id) end
+            end
+            return 1
+            """,
+            1,
+            self.key(user_id),
+            device_id,
+        )
 
     def release(self, user_id: str, device_id: str) -> None:
         """Free this device's slot immediately on logout."""

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="container py-5"><h1>Potrdi dejanje v Rodovniku</h1>
+<p>Po potrditvi se vrni v Rodovnik in v treh minutah ponovi izbrano dejanje.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Geslo <input required type="password" name="password" autocomplete="current-password"></label><button class="btn btn-primary">Potrdi</button></form></main>
+{% endblock %}

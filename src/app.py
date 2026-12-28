@@ -262,6 +262,12 @@ def unhandled_error(error):
     return http_error(InternalServerError())
 
 
+import site_access
+
+if site_access.enabled():
+    from site_web import install
+
+    install(app, csrf, users)
 init_fitness_access(app)
 
 # Initialize blueprints with app context

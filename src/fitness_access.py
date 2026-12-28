@@ -89,9 +89,7 @@ class AccessCache:
                 return cached[2]
             path = current_app.config.get("FITNESS_DATABASE", DEFAULT_DATABASE)
             with database(path) as connection:
-                state = read_state(
-                    connection, user_id, is_admin=is_admin
-                )
+                state = read_state(connection, user_id, is_admin=is_admin)
             progress = {
                 **state["plan_progress"],
                 "weighing_status": state["weighing_status"],
@@ -126,7 +124,9 @@ def init_fitness_access(app):
     @app.before_request
     def require_planned_activity():
         if (
-            not current_user.is_authenticated
+            g.get("restricted")
+            or request.blueprint in {"site", "site_internal"}
+            or not current_user.is_authenticated
             or request.endpoint in ESSENTIAL_ENDPOINTS
             or request.blueprint in {"fitness", "legacy_fitness"}
         ):

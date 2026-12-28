@@ -42,6 +42,10 @@ def _encode(value, maximum):
     return encoded
 
 
+class HoldDelivery(Exception):  # noqa: N818
+    """No delivery attempted. Check the recipient again later."""
+
+
 class JobStore:
     def __init__(self, path):
         self.path = Path(path)
@@ -130,7 +134,11 @@ class JobStore:
                 "SELECT COUNT(*) FROM jobs "
                 "WHERE state IN ('pending', 'running')"
             ).fetchone()[0]
-            if count >= MAX_QUEUED_JOBS:
+            # Keep capacity available for account and non-genealogy mail.
+            limit = MAX_QUEUED_JOBS
+            if kind == "rodovnik" and not payload.get("critical"):
+                limit -= max(1, limit // 8)
+            if count >= limit:
                 raise QueueFull("Background queue is full")
             job_id = uuid4().hex
             connection.execute(
@@ -167,10 +175,12 @@ class JobStore:
             self._purge(connection, now)
             row = connection.execute(
                 "SELECT * FROM jobs WHERE state = 'pending' "
+                "AND (error_code IS NOT 'held' OR updated_at<=?) "
                 + predicate
                 + "ORDER BY "
                 + priority
-                + "created_at, id LIMIT 1"
+                + "created_at, id LIMIT 1",
+                (now,),
             ).fetchone()
             if row is None:
                 return None
@@ -288,6 +298,15 @@ class JobStore:
         except (TypeError, ValueError):
             self.fail(job_id, "invalid_result")
 
+    def _hold(self, job_id):
+        with self._connection() as connection:
+            connection.execute(
+                "UPDATE jobs SET state='pending', error_code='held', "
+                "updated_at=? "
+                "WHERE id=? AND state='running'",
+                (time.time() + 60, job_id),
+            )
+
     def _run_claimed(self, handlers, lane, stop=None):
         job = self.claim(lane)
         if job is None:
@@ -300,6 +319,8 @@ class JobStore:
             return True
         try:
             result = handler(job)
+        except HoldDelivery:
+            write = partial(self._hold, job["id"])
         except DeliveryUncertain:
             write = partial(self._uncertain, job["id"])
         except Exception:
