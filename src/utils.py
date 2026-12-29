@@ -146,8 +146,12 @@ def send_mail(
     """Send email using Gmail SMTP"""
     msg = EmailMessage()
 
+    account_mail = batch_id in {
+        "new_user_setup", "reset_password", "email_change", "email_change_notice"
+    }
+    sender = "anzemarinko.si" if account_mail else "MarinKino"
     msg["From"] = (
-        f"{'Rože dobrega' if blog else 'Rodovnik' if rodovnik else 'MarinKino'}"
+        f"{'Rože dobrega' if blog else 'Rodovnik' if rodovnik else sender}"
         f" <{os.getenv('MAIL_SENDER')}>"
     )
     msg["To"] = ", ".join(to) if isinstance(to, list) else to

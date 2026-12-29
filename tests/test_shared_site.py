@@ -385,3 +385,34 @@ def test_feedback_only_reaches_current_admin(tmp_path, monkeypatch):
     row["is_admin"] = False
     with pytest.raises(ValueError, match="revoked"):
         life.deliver(job)
+
+
+def test_recent_rodovnik_confirmation_stays_on_one_device(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from flask import Flask, session
+    import site_web as web
+
+    app = Flask(__name__)
+    app.secret_key = "isolated"
+    app.config["LOGIN_DISABLED"] = True
+    redis = Mock()
+    monkeypatch.setitem(sys.modules, "blueprints.auth_bp", SimpleNamespace(
+        users={"a": {}}, users_file=tmp_path / "users", redis_client=redis))
+    monkeypatch.setattr(web, "current_user", SimpleNamespace(
+        is_authenticated=True, id="a", get_id=lambda: "a"))
+    monkeypatch.setattr(web, "metadata", lambda path: {"open": True})
+    monkeypatch.setattr(web, "verify_password", Mock())
+    with app.test_request_context("/rodovnik-confirm?intent="+"a"*64, method="POST"):
+        session["device_id"] = "phone"
+        assert web.confirm().status_code == 303
+        key = redis.set.call_args.args[0]
+        redis.set.assert_called_once_with(key, "1", ex=600)
+        redis.get.side_effect = lambda candidate: candidate == key
+    with app.test_request_context("/confirmed?intent="+"b"*64):
+        session["device_id"] = "phone"
+        assert web.confirmed() == {"confirmed": True}
+        session["device_id"] = "laptop"
+        assert web.confirmed() == {"confirmed": False}

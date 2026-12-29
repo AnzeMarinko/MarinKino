@@ -287,7 +287,7 @@ def test_tree_position_and_public_preview(site):
     expected = ["/blog", "/blog/o-blogu", "/blog/o-meni", "/rodovnik/"]
     assert [a["href"] for a in links[:4]] == expected
     assert [a["href"] for a in page.select(".site-footer-links a")[:4]] == expected
-    assert links[3].select_one('img[src="/static/rodovnik.png"][alt=""]')
+    assert links[3].select_one('img[src="/static/rodovnik-family.png"][alt=""]')
     assert links[3].select_one(".badge").text == "3"
     site.app.config["VIEW_AS"] = "anonymous"
     page = BeautifulSoup(site.client.get("/blog").data, "html.parser")

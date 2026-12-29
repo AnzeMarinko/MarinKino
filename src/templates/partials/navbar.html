@@ -32,7 +32,7 @@
           <li class="nav-item">
             <a class="nav-link {{ 'active' if active else '' }}" href="{{ href }}" {% if active %}aria-current="page"{% endif %} {% if href == '/pod_krinko' %}translate="no" data-game-link{% endif %}>
               {% if href == '/rodovnik/' %}
-              <img src="{{ url_for('static', filename='rodovnik.png') }}" width="20" height="20" alt="">
+              <img src="{{ url_for('static', filename='rodovnik-family.png') }}" width="20" height="20" alt="">
               {% else %}
               <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
               {% endif %}

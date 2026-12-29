@@ -142,3 +142,10 @@ def test_browser_email_mobile_and_desktop_layout(ui, browser):
                         path=f"/private/tmp/mail-{name}-{language}-{width}.png",
                         full_page=True,
                     )
+
+
+@pytest.mark.parametrize("name", ["welcome", "reset"])
+def test_account_mail_has_no_private_area_brand(ui, name):
+    html = ui.app.test_client().get(f"/preview/{name}").text
+    assert "anzemarinko.si" in html
+    assert "MarinKin" not in html and "filmski" not in html

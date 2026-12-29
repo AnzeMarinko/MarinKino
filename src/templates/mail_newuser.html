@@ -1,17 +1,13 @@
 {% extends "mail_base.html" %}
+{% set account_mail = true %}
 {% from 'partials/mail_components.html' import button, fallback, note %}
-{% block mail_title %}Dobrodošli v MarinKino{% endblock %}
-{% block mail_preheader %}Vaš račun je pripravljen. Nastavite geslo in izberite nekaj za svoj prvi filmski večer.{% endblock %}
+{% block mail_title %}Dobrodošli na anzemarinko.si{% endblock %}
+{% block mail_preheader %}Vaš račun je pripravljen. Nastavite geslo.{% endblock %}
 {% block mail_content %}
-<p style="margin:0 0 16px;">Vaš uporabniški račun je ustvarjen. Do filmov, glasbe, šal in družabnih iger vas loči še nastavitev gesla.</p>
+<p style="margin:0 0 16px;">Vaš uporabniški račun je ustvarjen. Za prijavo na anzemarinko.si nastavite geslo.</p>
 {% call note() %}<strong>Uporabniško ime:</strong> {{ username }}<br>Geslo nastavite prek enkratne povezave. Velja {% if expiry_minutes >= 60 %}{{ (expiry_minutes / 60)|round|int }} ur{% else %}{{ expiry_minutes }} minut{% endif %}.{% endcall %}
 {{ button(reset_link, 'Nastavi geslo in začni') }}
 {{ fallback(reset_link, 'Če gumb ne deluje, odprite spodnjo povezavo:') }}
-<h2 style="margin:26px 0 8px;font-size:19px;line-height:1.4;color:#253e40;">Nekaj za vso družino</h2>
-<p style="margin:0 0 16px;">MarinKino je brezplačna zbirka razvedrila za širšo družino in prijatelje, brez oglasov. Filmi imajo slovenske podnapise ali zvok; v zbirki je tudi več filmov s krščansko vsebino.</p>
-<h2 style="margin:26px 0 8px;font-size:19px;line-height:1.4;color:#253e40;">Pomagajte izbrati dobro vsebino</h2>
-<p style="margin:0 0 16px;">Predloge za filme, izboljšave strani ali opozorila o vsebini pošljite prek <a href="https://{{ domain }}/suggestions" style="color:#286e75;text-decoration:underline;">Predlogov</a> ali komentarja pod filmom. Sporočila vidi le skrbnik; opozorila lahko objavi anonimno. Po ogledu lahko film tudi ocenite.</p>
-<p style="margin:22px 0 0;">Prijavite se na <a href="https://{{ domain }}" style="color:#286e75;text-decoration:underline;">MarinKino</a> in izberite svojo prvo vsebino.</p>
 <p style="margin:22px 0 0;">Lep pozdrav,<br>Anže Marinko</p>
 {% endblock %}
-{% block mail_footer %}To sporočilo ste prejeli ob ustvarjanju računa MarinKino.{% endblock %}
+{% block mail_footer %}To sporočilo ste prejeli ob ustvarjanju računa anzemarinko.si.{% endblock %}

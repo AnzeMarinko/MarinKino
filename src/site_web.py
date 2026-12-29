@@ -165,6 +165,7 @@ def mail():
 
 
 def proof(intent):
+    """Scope recent password verification to this signed-in account and device."""
     if not re.fullmatch("[a-f0-9]{64}", intent):
         abort(400)
     return (
@@ -174,8 +175,6 @@ def proof(intent):
                 current_user.get_id()
                 + "|"
                 + session["device_id"]
-                + "|"
-                + intent
             ).encode()
         ).hexdigest()
     )
@@ -204,7 +203,7 @@ def confirm():
     key = proof(request.args.get("intent", ""))
     if request.method == "POST":
         verify_password()
-        redis_client.set(key, "1", ex=180)
+        redis_client.set(key, "1", ex=600)
         return redirect(destination(request.args.get("next"), row, True), 303)
     return render_template("site_confirm.html")
 
@@ -217,7 +216,7 @@ def confirmed():
         return {}, 403
     return dict(
         confirmed=bool(
-            redis_client.getdel(proof(request.args.get("intent", "")))
+            redis_client.get(proof(request.args.get("intent", "")))
         )
     )
 

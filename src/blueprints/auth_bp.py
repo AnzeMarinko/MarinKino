@@ -408,10 +408,10 @@ def register():
                 f"{url_for('auth.reset_password', token=setup_token)}"
             )
             content = (
-                "Ustvarjen je bil vaš uporabniški račun za MarinKino.\n\n"
+                "Ustvarjen je bil vaš uporabniški račun na anzemarinko.si.\n\n"
                 f"Uporabniško ime: {username}\n\n"
                 "Povezavo za nastavitev gesla boste prejeli po e-pošti.\n\n"
-                "Lep pozdrav,\nMarinKino sistem"
+                "Lep pozdrav,\nanzemarinko.si"
             )
             requests.post(
                 "https://api.telegram.org"
@@ -424,7 +424,7 @@ def register():
             )
             queue_mail(
                 to=emails,
-                subject="Dostop do MarinKino",
+                subject="Dostop do anzemarinko.si",
                 text=content,
                 html=render_template(
                     "mail_newuser.html",
@@ -439,7 +439,7 @@ def register():
     if error:
         flash(error, "error")
     return render_template(
-        "register.html", pagetitle="Registracija v MarinKino"
+        "register.html", pagetitle="Ustvari račun anzemarinko.si"
     )
 
 
@@ -473,7 +473,7 @@ def forgot_password():
             try:
                 queue_mail(
                     to=users[username].get("emails", []),
-                    subject="MarinKino - Ponastavitev gesla",
+                    subject="anzemarinko.si - Ponastavitev gesla",
                     text=(
                         f"Za ponastavitev gesla za uporabnika {username} "
                         f"uporabite to povezavo: {reset_link} "
@@ -822,7 +822,7 @@ def change_email():
     link = base_url + url_for("auth.confirm_email", token=token)
     queue_mail(
         to=[email],
-        subject="MarinKino - Potrditev e-naslova",
+        subject="anzemarinko.si - Potrditev e-naslova",
         text=(
             f"Za potrditev novega e-naslova odpri {link}. "
             "Prijavi se v svoj račun in potrdi spremembo. "
@@ -872,7 +872,7 @@ def confirm_email(token):
 
 
 def _queue_email_change_notice(username, old_email, new_email):
-    subject = "MarinKino - Nepooblaščena sprememba e-naslova"
+    subject = "anzemarinko.si - Nepooblaščena sprememba e-naslova"
     body = (
         "Pozdravljeni,\n\n"
         f"spremembe e-naslova za uporabnika {username} nisem izvedel/-la.\n"
@@ -886,7 +886,7 @@ def _queue_email_change_notice(username, old_email, new_email):
     # Persist the notification before replacing the old address.
     queue_mail(
         to=[old_email],
-        subject="MarinKino - Vaš e-naslov je bil spremenjen",
+        subject="anzemarinko.si - Vaš e-naslov je bil spremenjen",
         text=(
             f"Uporabniku {username} je bil dodeljen drug e-naslov.\n\n"
             f"Prejšnji e-naslov: {old_email}\n"

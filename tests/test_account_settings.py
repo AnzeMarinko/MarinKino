@@ -501,6 +501,6 @@ def test_index_tree_card_follows_navigation_access(account):
     account.app.jinja_env.globals["show_trees"] = True
     page = account.client.get("/profile-preview").text
     assert 'class="home-card home-card-tree" href="/rodovnik/"' in page
-    assert 'src="/static/rodovnik.png"' in page
+    assert 'src="/static/rodovnik-family.png"' in page
     account.app.jinja_env.globals["show_trees"] = False
     assert "home-card-tree" not in account.client.get("/profile-preview").text
