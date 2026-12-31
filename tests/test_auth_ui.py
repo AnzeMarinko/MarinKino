@@ -46,6 +46,7 @@ def account(ui):
             token="test-token",
             username="Ana",
             is_initial_setup=True,
+            invite=ui.app.config.get("TEST_INVITE"),
         ),
         methods=["GET", "POST"],
     )
@@ -69,6 +70,16 @@ def test_account_templates_and_retry_values(account):
         response = account.client.get(path)
         assert response.status_code == 200
         assert "auth-form-title" in response.text
+        if path == "/forgot-password":
+            assert 'name="robots" content="noindex, nofollow"' in response.text
+        if path == "/limit":
+            continue
+        assert 'name="referrer" content="same-origin"' in response.text
+        assert 'content="no-referrer"' not in response.text
+        assert "MarinKino" not in response.text
+        assert "razvedril" not in response.text
+        assert "Rodovnik" not in response.text
+        assert "anzemarinko.si" in response.text
     html = account.client.post(
         "/login", data={"username": "<Ana>", "password": "secret-value"}
     ).text
@@ -81,7 +92,13 @@ def test_account_templates_and_retry_values(account):
     assert 'value="ana@example.test"' in html
 
 
-def test_browser_account_layout(account, browser):
+def test_browser_account_layout(account, browser, monkeypatch):
+    import site_access
+
+    monkeypatch.setenv("RODOVNIK_ENABLED", "1")
+    account.app.config["TEST_INVITE"] = site_access.invitation(
+        {"grants": {"additional": False, "rodovnik": True}}
+    )
     page = browser.page
     for width in [320, 390, 820, 1440]:
         page.set_viewport_size({"width": width, "height": 844})
@@ -168,7 +185,9 @@ def test_browser_without_javascript(account, browser):
         assert not page.locator(".auth-reveal").is_visible()
         page.locator("#username").fill("Ana")
         page.locator("#password").fill("Password123!")
-        page.get_by_role("button", name="Prijavi se", exact=True).click()
+        with page.expect_request(lambda r: r.method == "POST") as submitted:
+            page.get_by_role("button", name="Prijavi se", exact=True).click()
+        assert submitted.value.headers["referer"] == browser.base + "/login"
         page.wait_for_load_state()
         assert account.submitted[-1]["username"] == "Ana"
     finally:

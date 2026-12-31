@@ -43,7 +43,9 @@ def sitemap():
     # Static pages with priority and change frequency
     static_pages = [
         {"url": "/", "priority": 1.0, "changefreq": "weekly"},
-        {"url": "/blog", "priority": 0.9, "changefreq": "daily"},
+        {"url": "/weather", "priority": 0.8, "changefreq": "hourly"},
+        {"url": "/memes", "priority": 0.7, "changefreq": "daily"},
+        {"url": "/pod_krinko", "priority": 0.7, "changefreq": "monthly"},
     ]
 
     # Build sitemap entries
@@ -54,7 +56,7 @@ def sitemap():
         sitemap_entries.append(
             {
                 "loc": f"{protocol}://{domain}{page['url']}",
-                "lastmod": datetime.now(timezone.utc).isoformat(),
+                "lastmod": None,
                 "changefreq": page["changefreq"],
                 "priority": page["priority"],
             }

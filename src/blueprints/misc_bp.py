@@ -9,6 +9,7 @@ from urllib.parse import unquote, urlsplit
 
 from flask import (
     Blueprint,
+    abort,
     jsonify,
     redirect,
     render_template,
@@ -18,6 +19,8 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
+import newsletter
+import site_access
 from blog_content import load_posts
 from blog_i18n import BLOG_LANGUAGES, messages, normalize_language
 from blog_translation import translate_url
@@ -38,7 +41,6 @@ from weather_service import (
 log = logging.getLogger(__name__)
 
 misc_bp = Blueprint("misc", __name__)
-WWW_DOMAIN = os.getenv("WWW_DOMAIN")
 
 GUEST_NEW_WORDS_HOURLY_LIMIT = 20
 
@@ -163,6 +165,10 @@ def view_emails():
     template_name = request.args.get("template_name", "mail_newuser") + ".html"
     post = load_blog_posts().get("moja_srcna_izbranka")
     preview_context = {}
+    if template_name == "mail_newuser.html":
+        preview_context["invite"] = site_access.invitation(
+            {"grants": {"additional": not site_access.enabled()}}
+        )
     if template_name in {
         "mail_blog_post.html",
         "mail_blog_subscription_confirmation.html",
@@ -201,7 +207,7 @@ def view_emails():
         username="gost",
         email="gost@gost.si",
         password="gostejsi123",
-        expiry_minutes=30,
+        expiry_minutes=1440 if template_name == "mail_newuser.html" else 30,
         reset_link="https://...",
         pagetitle="Naslov - MarinKino",
         post=post,
@@ -209,94 +215,109 @@ def view_emails():
     )
 
 
+def newsletter_message(version):
+    origin = public_base_url()
+    if not origin:
+        abort(503)
+    copy = newsletter.content(version, origin)
+    html = render_template(
+        "mail_newsletters/new_year_2027.html",
+        **copy,
+        mail_base_url=origin,
+        is_for_mail=True,
+        account_mail=True,
+        invite={"brand": "Rodovnik" if copy["trees"] else "anzemarinko.si"},
+    )
+    return dict(
+        subject=copy["subject"],
+        text=copy["text"],
+        html=html,
+        rodovnik=copy["trees"],
+        batch_id="mail_newsletter"
+        if copy["kino"] or copy["trees"]
+        else "site_news_2027",
+    )
+
+
 @misc_bp.route("/admin/send_emails", methods=["GET", "POST"])
 @login_required
 def send_admin_emails():
-    template_name = "mail_newsletters/mail_monthly_recommendation"
     if not is_current_admin_view(current_user):
         return redirect(url_for("home"))
-    if request.method == "POST":
-        if send_mail is None:
-            log.error("send_mail function not initialized")
-            return {"error": "Mail function not initialized"}
-
-        data = json.loads(request.data)
-        whole_list = data.get("whole_list") == "true"
-        list_of_emailed_users = (
-            [current_user.id] if not whole_list else list(users.keys())
+    state = newsletter.rollout()
+    recipients = [
+        dict(
+            name=name,
+            emails=list(row["emails"]),
+            edition=version,
+            uid=row.get("site_id"),
         )
-        list_of_emailed_users = [
-            username
-            for username in list_of_emailed_users
-            if users.get(username, {}).get("emails")
-        ]
-        for username in list_of_emailed_users:
-            emails = users.get(username, {}).get("emails", [])
-            if emails:
-                # TODO: ob pošiljanju mailov spreminjaj ta klic funkcije
-                # if whole_list:
-                #     return {"error": "Pošiljanje mailov vsem uporabnikom
-                # je začasno onemogočeno."}
-                send_mail(
-                    to=emails,
-                    subject="Filmski izbor MarinKino",
-                    text=f"https://{WWW_DOMAIN}/last_mail_newsletter",
-                    html=render_template(
-                        template_name + ".html",
-                        username=username,
-                        recipient_name=users[username].get("display_name"),
-                        is_for_mail=True,
-                    ),
-                    batch_id="mail_newsletter",
-                )
+        for name, row in users.items()
+        if row.get("emails") and (version := newsletter.edition(row, state))
+    ]
+    if request.method == "POST":
+        data = request.get_json()
+        if (
+            not isinstance(data, dict)
+            or data.get("campaign") != newsletter.CAMPAIGN
+            or data.get("whole_list") not in ("true", "false")
+        ):
+            abort(400)
+        test = data["whole_list"] == "false"
+        if test:
+            recipients = [
+                r for r in recipients if r["name"] == current_user.id
+            ]
+            if not recipients or data.get("edition") not in tuple(
+                newsletter.EDITIONS
+            ):
+                abort(400)
+        elif "edition" in data:
+            abort(400)
+        messages = {}
+        for recipient in recipients:
+            version = data["edition"] if test else recipient["edition"]
+            if version not in messages:
+                messages[version] = newsletter_message(version)
+            send_mail(
+                **messages[version],
+                to=recipient["emails"],
+                newsletter_check=dict(
+                    name=recipient["name"],
+                    uid=recipient["uid"],
+                    edition=recipient["edition"],
+                    test=test,
+                ),
+            )
         return {
-            "queued": len(list_of_emailed_users),
-            "emails": list_of_emailed_users,
+            "queued": len(recipients),
+            "emails": [r["name"] for r in recipients],
             "time": datetime.now().isoformat(),
         }
     return render_template(
         "admin_mailing.html",
-        pagetitle=f"Pošiljanje {template_name} mailov uporabnikom MarinKino",
-        recipients=[
-            {"name": username, "emails": user.get("emails", [])}
-            for username, user in users.items()
-            if user.get("emails")
-        ],
+        pagetitle="Novoletne novičke · 2027",
+        recipients=recipients,
+        editions=newsletter.EDITIONS,
+        campaign=newsletter.CAMPAIGN,
+        can_test=any(r["name"] == current_user.id for r in recipients),
     )
-
-
-last_mail_newsletter_data = {
-    "film_recommendations": [
-        {
-            "title": "Vrvež v moji glavi",
-            "path": "02-animirani-filmi/Inside.Out.2015.SloSinh",
-            "genres": ["Komedija", "Družinski"],
-            "duration": "1h 45min",
-            "short_description": "kratek opis",
-            "cover_filename": "Inside.Out-cover.jpg",
-        }
-    ],
-    "meme_file": "2026_januar/meme.jpg",
-    "template": "mail_newsletters/mail_monthly_recommendation.html",
-    "pagetitle": "Filmski izbor MarinKino",
-    "mailtitle": "Februarski filmski izbor",
-}
 
 
 @misc_bp.route("/last_mail_newsletter")
 @login_required
 def last_mail_newsletter():
-    is_for_mail = request.args.get("is_for_mail", "false") == "true"
-    return render_template(
-        last_mail_newsletter_data["template"],
-        is_for_mail=is_for_mail,
-        username=current_user.id,
-        recipient_name=users[current_user.id].get("display_name"),
-        pagetitle=last_mail_newsletter_data["pagetitle"],
-        mailtitle=last_mail_newsletter_data["mailtitle"],
-        film_recommendations=last_mail_newsletter_data["film_recommendations"],
-        meme_file=last_mail_newsletter_data["meme_file"],
-    )
+    version = request.args.get("edition")
+    if version is not None:
+        if not is_current_admin_view(current_user):
+            abort(403)
+    else:
+        version = newsletter.edition(
+            users[current_user.id], newsletter.rollout()
+        )
+    if version not in newsletter.EDITIONS:
+        abort(404)
+    return newsletter_message(version)["html"]
 
 
 @misc_bp.route("/suggestions", methods=["GET"])

@@ -12,7 +12,10 @@ from flask import current_app
 from security_storage import atomic_write_json, locked_path, read_json
 from site_access import (
     INACTIVE_CLOSURES,
+    additional,
     closing,
+    genealogy_access,
+    in_audience,
     metadata,
     reserve_name,
     state_path,
@@ -68,8 +71,8 @@ def deliver(job):
         if body.get("kind") == "feedback" and not row.get("is_admin"):
             raise ValueError("Administrator access revoked")
         if not payload["critical"]:
-            if closing(row) or not (
-                row.get("is_admin") or metadata(users_file)["open"]
+            if closing(row) or not genealogy_access(
+                row, in_audience(row, metadata(users_file))
             ):
                 raise HoldDelivery
             check = call("eligible", dict(uid=row["site_id"], key=body["key"]))
@@ -97,11 +100,14 @@ def deliver(job):
                 raise ValueError("Expired reminder")
             body = dict(body, text=notice_text(c, "reminder"))
         address = row["emails"][0]
+        # Grants can change while the opening invitation waits in the queue.
+        copy = body.get("with_marinkino") if additional(row) else None
+        content = copy or body
     message = dict(
         to=address,
         subject=body["subject"],
-        text=body["text"],
-        html=body.get("html", ""),
+        text=content["text"],
+        html=content.get("html", ""),
         rodovnik=True,
         illustration=bool(body.get("illustration")),
     )

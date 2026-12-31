@@ -20,12 +20,17 @@ from flask import (
 from flask_login import current_user, login_required
 from werkzeug.security import check_password_hash
 
+from admin_log_reader import genealogy_backups
 from security_storage import locked_path, read_json
 from site_access import (
     additional,
+    blocked,
     change_access,
     closing,
     destination,
+    genealogy_access,
+    in_audience,
+    trial_member,
     metadata,
     profile,
     validate,
@@ -36,6 +41,25 @@ site = Blueprint("site", __name__)
 internal = Blueprint(
     "site_internal", __name__, url_prefix="/_internal/rodovnik"
 )
+
+
+JOB_LABELS = {
+    "import_preview": "Pregled datoteke za uvoz",
+    "import_commit": "Uvoz v drevo",
+    "import_media": "Uvoz gradiva",
+    "export_download": "Izvoz drevesa",
+    "export_preview": "Predogled izvoza",
+    "tree_backup": "Varnostna kopija",
+    "restore_preview": "Pregled varnostne kopije",
+    "restore_tree": "Obnovitev drevesa",
+    "merge_apply": "Združevanje dreves",
+    "merge_start": "Primerjava dreves",
+    "merge_import_start": "Pregled datoteke za združevanje",
+    "merge_backup": "Varnostna kopija pred združevanjem",
+    "media_reduce": "Zmanjšanje fotografije",
+    "media_upload": "Nalaganje datoteke",
+    "reading_action": "Branje rokopisa",
+}
 
 
 def call(path, body=None):
@@ -63,10 +87,11 @@ def after_login(name, row, path):
     target = request.args.get("next", "")
     state = metadata(path)
     if row.get("must_change_password"):
-        session["site_next"] = destination(target, row, state["open"])
+        session["site_next"] = destination(target, row, in_audience(row, state))
         return
     if (
         row["site_id"] in state.get("launch", [])
+        and genealogy_access(row, state["open"])
         and state["open"]
         and not row.get("launch_seen")
     ):
@@ -81,7 +106,7 @@ def after_login(name, row, path):
                 "info",
             )
     if target.startswith("/rodovnik/") or not additional(row):
-        return redirect(destination(target, row, state["open"]))
+        return redirect(destination(target, row, in_audience(row, state)))
 
 
 def never_preview():
@@ -89,9 +114,11 @@ def never_preview():
 
 
 def allowed(row, state):
-    return not g.get("as_guest") and (
-        state["open"] or (row.get("is_admin") and never_preview())
-    )
+    if g.get("as_guest"):
+        return False
+    if row.get("is_admin") and not never_preview():
+        return state["open"] and not blocked(row)
+    return genealogy_access(row, in_audience(row, state))
 
 
 @internal.before_request
@@ -103,6 +130,16 @@ def trusted():
         abort(403)
 
 
+def directory_profile(name, row, state):
+    member = profile(name, row)
+    member["trial"] = trial_member(row, state)
+    # Workers and invitations use active eligibility, not just login status.
+    member["active"] = member["active"] and (
+        member["admin"] or member["rodovnik"]
+    )
+    return member
+
+
 @internal.get("/accounts")
 def accounts():
     from utils import users, users_file
@@ -112,7 +149,9 @@ def accounts():
         return {
             k: state[k] for k in ("open", "opened", "restricted_since")
         } | {
-            "accounts": [profile(name, row) for name, row in users.items()],
+            "accounts": [
+                directory_profile(name, row, state) for name, row in users.items()
+            ],
             "closed_intervals": [
                 [start, end]
                 for start, end, _ in state.get("closures", [])
@@ -168,6 +207,8 @@ def proof(intent):
     """Scope recent password verification to this signed-in account and device."""
     if not re.fullmatch("[a-f0-9]{64}", intent):
         abort(400)
+    # Exceptional reads must never reuse the ordinary ten-minute proof.
+    scope = intent if request.args.get("exception") == "1" else ""
     return (
         "rodovnik:proof:"
         + hashlib.sha256(
@@ -175,6 +216,7 @@ def proof(intent):
                 current_user.get_id()
                 + "|"
                 + session["device_id"]
+                + ("|" + scope if scope else "")
             ).encode()
         ).hexdigest()
     )
@@ -214,6 +256,9 @@ def confirmed():
 
     if not current_user.is_authenticated or not never_preview():
         return {}, 403
+    if request.args.get("exception") == "1":
+        key = proof(request.args.get("intent", ""))
+        return dict(exception=bool(redis_client.getdel(key)))
     return dict(
         confirmed=bool(
             redis_client.get(proof(request.args.get("intent", "")))
@@ -320,6 +365,8 @@ def panel():
                         abort(409)
                 elif action == "grants" and not closing(row):
                     row["grants"]["additional"] = "additional" in request.form
+                    if "access_form" in request.form:
+                        row["grants"]["rodovnik"] = "rodovnik" in request.form
                     row["suspended"] = "suspended" in request.form
                     if row["suspended"]:
                         device_sessions.revoke_all(focus)
@@ -349,6 +396,8 @@ def panel():
             for n, r in users.items()
         ],
         operations=operations,
+        job_labels=JOB_LABELS,
+        backups=genealogy_backups(),
         health=health,
         impact=impact,
         focus=focus,
@@ -379,7 +428,7 @@ def install(app, csrf, users):
             return
         if request.endpoint == "home":
             return redirect(
-                destination("", row, metadata(users_file)["open"])
+                destination("", row, in_audience(row, metadata(users_file)))
                 if not additional(row)
                 else "/blog"
             )

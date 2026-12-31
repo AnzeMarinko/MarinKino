@@ -100,6 +100,18 @@ def blog_timestamp(blog):
         return datetime.now(timezone.utc)
 
 
+def redirect_public_blog():
+    # Keep search, pagination, translations and signed-in navigation intact.
+    if (
+        request.endpoint == "blog.blog_list"
+        and not request.query_string
+        and not current_user.is_authenticated
+    ):
+        response = redirect(url_for("home"), code=301)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+
 @blog_bp.route("/blog")
 def blog_list():
     posts = load_blog_posts()
@@ -169,6 +181,9 @@ def blog_list():
         blog_translation_urls=blog_translation_urls(),
         turnstile_site_key=os.getenv("TURNSTILE_SITE_KEY"),
     )
+    # The home route runs outside the blog blueprint.
+    if request.endpoint == "home":
+        context.update(blog_language_context())
     template = (
         "partials/blog_results.html"
         if request.args.get("partial") == "1"

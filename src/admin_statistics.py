@@ -9,6 +9,7 @@ from threading import Lock
 from time import monotonic
 
 from blog_i18n import BLOG_LANGUAGES
+from security_http import internal_path
 
 
 def _hashes(redis, keys):
@@ -19,6 +20,12 @@ def _hashes(redis, keys):
         for key in batch:
             pipe.hgetall(key)
         yield from zip(batch, pipe.execute())
+
+
+def _dashboard_routes(counts):
+    for route, count in counts.items():
+        if not internal_path(route.partition(" ")[2] or route):
+            yield route, int(count)
 
 
 def _daily_access(redis, today):
@@ -34,13 +41,12 @@ def _daily_access(redis, today):
     for key, routes in _hashes(redis, keys):
         _, _, day, user, status = key.split(":", 4)
         status = status[0] + "xx"
-        entry = (
-            statuses.setdefault(status, {})
-            .setdefault(day, {})
-            .setdefault(user, {"routes": Counter(), "count": 0})
-        )
-        for route, count in routes.items():
-            count = int(count)
+        for route, count in _dashboard_routes(routes):
+            entry = (
+                statuses.setdefault(status, {})
+                .setdefault(day, {})
+                .setdefault(user, {"routes": Counter(), "count": 0})
+            )
             entry["routes"][route] += count
             entry["count"] += count
             if status in {"2xx", "3xx"}:
@@ -79,9 +85,11 @@ def _monthly_access(redis, today):
     totals = Counter()
     for key, counts in _hashes(redis, keys):
         month = Counter()
-        for method_route, count in counts.items():
+        for method_route, count in _dashboard_routes(counts):
             route = "/" + "/".join(method_route.split("/")[1:3])
-            month[route] += int(count)
+            month[route] += count
+        if not month:
+            continue
         months[key.rsplit(":", 1)[-1]] = month
         totals.update(month)
     top_routes = [route for route, _count in totals.most_common(20)]

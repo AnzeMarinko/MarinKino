@@ -8,7 +8,6 @@ from flask import (
     Flask,
     jsonify,
     make_response,
-    redirect,
     render_template,
     request,
     session,
@@ -42,6 +41,7 @@ from blueprints import (
 )
 from blueprints.auth_bp import load_device_user
 from blueprints.auth_bp import redis_client as auth_redis_client
+from blueprints.blog_bp import blog_list, redirect_public_blog
 from device_sessions import DEVICE_IDLE_SECONDS
 from fitness import DEFAULT_DATABASE
 from fitness_access import init_fitness_access
@@ -156,6 +156,7 @@ app.register_blueprint(
     fitness_bp, name="legacy_fitness", url_prefix="/admin/fitness"
 )
 app.register_blueprint(blog_bp)
+app.before_request(redirect_public_blog)
 app.register_blueprint(movies_bp)
 app.register_blueprint(memes_bp)
 app.register_blueprint(music_bp)
@@ -277,10 +278,9 @@ init_misc_bp(users, queue_mail)
 init_security(app, limiter)
 
 
-# Root path handled by movies blueprint
 @app.route("/")
 def home():
-    """Home page with statistics cards"""
+    """Serve the public blog or the signed-in dashboard."""
     if (
         current_user.is_authenticated
         and session.get("view_as", None) != "anonymous"
@@ -296,7 +296,7 @@ def home():
             "index.html", pagetitle="MarinKino", stats=stats
         )
     else:
-        return redirect("/blog")
+        return blog_list()
 
 
 if __name__ == "__main__":

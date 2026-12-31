@@ -396,11 +396,16 @@ def register():
                     "first_login": True,
                 }
                 if site_access.enabled():
-                    users[username].update(
-                        site_access.identity(
+                    if "access_form" in request.form:
+                        account = site_access.identity(
+                            restricted="additional" not in request.form,
+                            rodovnik="rodovnik" in request.form,
+                        )
+                    else:
+                        account = site_access.identity(
                             request.form.get("rodovnik_only") == "on"
                         )
-                    )
+                    users[username].update(account)
                 assign_missing_profile_choices(users[username])
                 save_users()
             setup_link = (
@@ -422,12 +427,22 @@ def register():
                 },
                 timeout=5,
             )
+            invite = site_access.invitation(users[username])
             queue_mail(
                 to=emails,
-                subject="Dostop do anzemarinko.si",
-                text=content,
+                subject=invite["title"],
+                invitation_brand=invite["brand"],
+                illustration=invite["brand"] == "Rodovnik",
+                text=(
+                    f"{invite['title']}\n\n{invite['intro']}\n\n"
+                    f"Uporabniško ime: {username}\n"
+                    "Nastavi geslo za račun anzemarinko.si. "
+                    f"Enkratna povezava velja 24 ur:\n{setup_link}\n\nAnže"
+                ),
                 html=render_template(
                     "mail_newuser.html",
+                    invite=invite,
+                    embed_illustration=True,
                     username=username,
                     reset_link=setup_link,
                     expiry_minutes=24 * 60,
@@ -547,6 +562,8 @@ def reset_password(token):
         auth_stat("reset_token_expired", username)
         return redirect(url_for("auth.login"), code=400)
 
+    is_initial_setup = bool(user_data.get("must_set_password"))
+    invite = site_access.invitation(user_data) if is_initial_setup else None
     if request.method == "POST":
         new_password = request.form.get("password", "")
         input_username = request.form.get("username", "")
@@ -558,7 +575,8 @@ def reset_password(token):
                 "reset_password.html",
                 token=token,
                 username=username,
-                is_initial_setup=bool(user_data.get("must_set_password")),
+                is_initial_setup=is_initial_setup,
+                invite=invite,
             )
         if username != input_username:
             flash("Uporabniško ime se ne ujema.", "error")
@@ -567,7 +585,8 @@ def reset_password(token):
                 "reset_password.html",
                 token=token,
                 username=username,
-                is_initial_setup=bool(user_data.get("must_set_password")),
+                is_initial_setup=is_initial_setup,
+                invite=invite,
             )
         strength_error = password_strength_error(new_password, username)
         if strength_error:
@@ -576,7 +595,8 @@ def reset_password(token):
                 "reset_password.html",
                 token=token,
                 username=username,
-                is_initial_setup=bool(user_data.get("must_set_password")),
+                is_initial_setup=is_initial_setup,
+                invite=invite,
             )
         if new_password != request.form.get("password_confirm", ""):
             flash("Gesli se ne ujemata.", "error")
@@ -584,7 +604,8 @@ def reset_password(token):
                 "reset_password.html",
                 token=token,
                 username=username,
-                is_initial_setup=bool(user_data.get("must_set_password")),
+                is_initial_setup=is_initial_setup,
+                invite=invite,
             )
         device_sessions.revoke_all(username)
         users[username]["credential_version"] = secrets.token_urlsafe(24)
@@ -600,13 +621,13 @@ def reset_password(token):
         _remove_bootstrap_password(username)
         auth_stat("reset_successful", username)
         flash(
-            "Geslo je bilo uspešno ponastavljeno. Sedaj se lahko prijavite.",
+            "Geslo je nastavljeno. Zdaj se lahko prijaviš.",
             "success",
         )
         return redirect(url_for("auth.login"))
-    is_initial_setup = bool(user_data.get("must_set_password"))
     return render_template(
         "reset_password.html",
+        invite=invite,
         token=token,
         username=username,
         is_initial_setup=is_initial_setup,

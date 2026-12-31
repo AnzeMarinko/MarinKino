@@ -1,37 +1,127 @@
 {% extends "admin_base.html" %}
 {% block admin_title %}Rodovnik in dostop{% endblock %}
-{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
-{% macro password() %}<label>Potrdi z geslom <input type="password" autocomplete="current-password" name="password" required></label>{% endmacro %}
+{% block admin_description %}Nastavi dostop, spremljaj delovanje in uredi pravice uporabnikov.{% endblock %}
+{% macro fields(member=none) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if member %}<input type="hidden" name="uid" value="{{ member.uid }}">{% endif %}
+{% endmacro %}
+{% macro password() %}
+  <label>Potrdi z geslom<input type="password" autocomplete="current-password" name="password" required></label>
+{% endmacro %}
+{% macro date(day) %}{{ day[8:10] }}. {{ day[5:7] }}. {{ day[:4] }}{% endmacro %}
 {% block admin_content %}
-<section class="admin-panel"><h2>Dostop do Rodovnika</h2>
-<form method="post">{{ csrf() }}<input type="hidden" name="version" value="{{ state.version }}">
-<select name="audience" aria-label="Kdo lahko odpre Rodovnik"><option value="admin">Samo administrator</option><option value="all" {% if state.open %}selected{% endif %}>Vsi prijavljeni uporabniki</option></select>
-{{ password() }}<button name="action" value="audience">Shrani</button></form>
-{% for view,label in [('anonymous','Odjavljen'),('restricted','Samo Rodovnik'),('user','Vse vsebine'),('admin','Administrator')] %}
-<form method="post" class="d-inline" action="/admin/set-view-as/{{ view }}">{{ csrf() }}<button>{{ label }}</button></form>{% endfor %}
-</section>
-{% for member in members if not member.admin %}
-<section class="admin-panel"><h2>{{ member.name }}</h2>
-<form method="post">{{ csrf() }}<input type="hidden" name="uid" value="{{ member.uid }}">
-{% if member.closure in ["review","failed","uncertain"] %}<p role="alert">Začetek izbrisa ni potrjen. Pred morebitnim novim postopkom preveri pošto in posledice.</p><input type="hidden" name="window" value="{{ member.window }}">{{ password() }}<button name="action" value="dismiss">Zaključi neuspešen poskus brez izbrisa</button></form>
-<form method="post">{{ csrf() }}<input type="hidden" name="uid" value="{{ member.uid }}">{% endif %}
-{% if member.closure and member.closure not in ["review","failed","uncertain"] %}<p>Stanje postopka izbrisa · {{ member.closure }}</p>
-{% if member.closure in ["active","extending"] %}<input type="hidden" name="impact" value="{{ member.window }}">{{ password() }}<button name="action" value="reverse">Prekliči izbris</button>{% endif %}
-{% else %}
-<label><input name="additional" type="checkbox" {% if member.grant %}checked{% endif %}> Dodatne vsebine</label>
-<label><input name="suspended" type="checkbox" {% if member.suspended %}checked{% endif %}> Začasno ustavi račun</label>
-<button name="action" value="grants">Shrani pravice</button><button name="action" value="preview">Preveri posledice izbrisa</button>{% endif %}</form>
-{% if focus==member.name and impact %}
-{% for tree in impact.trees %}<p>Drevo {{ tree.id }} · {{ 'izbris' if tree.outcome=='delete' else 'ostane' }} · {{ tree.people }} oseb · {{ tree.files }} datotek · člani {% for m in members if m.uid in tree.members %}{{ m.name }} {% endfor %}</p>{% endfor %}
-{% if impact.locked %}<p role="alert">Pred izbrisom dokončaj ali prekliči odprto združevanje dreves.</p>{% elif can_close and state.open %}<form method="post">{{ csrf() }}<input type="hidden" name="uid" value="{{ member.uid }}"><input type="hidden" name="impact" value="{{ impact.impact }}">{{ password() }}<button name="action" value="start">Začni postopek izbrisa</button></form>{% endif %}
-{% endif %}</section>{% endfor %}
-<section class="admin-panel"><h2>Obdelave in varnostne kopije</h2>
-{% if not health %}<p>Podatki o strežniku in kopijah niso na voljo ali so zastareli.</p>{% else %}{% for k,v in health.items() %}<p>{{ k }} · {{ v }}</p>{% endfor %}{% endif %}
-{% if operations %}
-<p>Čakalna vrsta · {{ operations.depth }} · {{ operations.worker }}</p>
-<form method="post">{{ csrf() }}<button name="action" value="pause">Ustavi nove obdelave</button><button name="action" value="resume">Nadaljuj</button></form>
-{% for job in operations.jobs %}<form method="post">{{ csrf() }}<input type="hidden" name="job" value="{{ job.id }}">{{ job.kind }} · {{ job.status }} <button name="action" value="cancel">Prekliči</button></form>{% endfor %}
-{% if not operations.fresh %}<p>Statistika ni na voljo ali je zastarela.</p>{% endif %}
-{% for item in operations.stats %}<p>{{ item }}</p>{% endfor %}
-{% else %}<p>Podatki Rodovnika trenutno niso dostopni.</p>{% endif %}
-</section>{% endblock %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site_admin.css') }}">
+{% set stats = operations.stats|reverse|list if operations and operations.fresh and operations.stats else [] %}
+{% set latest = stats|last %}
+{% set accounts = members|rejectattr('admin')|sort(attribute='name') %}
+<div class="rd">
+  <section class="admin-panel">
+    <div class="rd-row">
+      <h2><img src="{{ url_for('static', filename='rodovnik-family.png') }}" width="36" height="36" alt=""> Dostop do Rodovnika</h2>
+      <span class="rd-tag">{{ 'Prijavljeni z dovoljenjem' if state.open else 'Skrbniki in testni račun' if state.trial_uid else 'Samo administrator' }}</span>
+    </div>
+    <form method="post" class="rd-row rd-access">
+      {{ fields() }}<input type="hidden" name="version" value="{{ state.version }}">
+      <label>Kdo lahko odpre Rodovnik
+        <select name="audience"><option value="admin">{{ 'Skrbniki in testni račun' if state.trial_uid else 'Samo administrator' }}</option><option value="all" {% if state.open %}selected{% endif %}>Prijavljeni z dovoljenjem</option></select>
+      </label>
+      {{ password() }}<button class="rd-primary" name="action" value="audience">Shrani dostop</button>
+    </form>
+    <div class="rd-row rd-preview">
+      <strong>Predogled strani</strong>
+      {% for view,label,icon in [('anonymous','Odjavljen','person-dash'),('restricted','Samo Rodovnik','diagram-3'),('user','Vse vsebine','collection'),('admin','Administrator','shield-check')] %}
+      <form method="post" action="/admin/set-view-as/{{ view }}">{{ fields() }}<button><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}</button></form>
+      {% endfor %}
+    </div>
+  </section>
+  <div class="rd-grid">
+    <section class="admin-panel">
+      <div class="rd-row">
+        <h2><i class="bi bi-activity" aria-hidden="true"></i> Obdelave</h2>
+        {% if operations %}<span class="rd-tag {{ 'rd-warn' if operations.worker != 'deluje' }}">Stanje · {{ operations.worker }}</span>{% endif %}
+      </div>
+      {% if operations %}
+      <div class="rd-metrics">
+        <div>V vrsti in v teku<b>{{ operations.depth }}</b></div>
+        <div>Napake v 15 min<b>{{ operations.system_failures }}</b></div>
+      </div>
+      {% if stats %}
+        {% set peak = [stats|map(attribute='jobs')|max,1]|max %}
+        <div class="rd-row"><strong>Zaključene · {{ stats|sum(attribute='jobs') }}</strong><span class="rd-error">Od tega neuspešne · {{ stats|sum(attribute='failed') }}</span></div>
+        <svg class="rd-chart" viewBox="0 0 480 92" role="img" aria-label="Zaključene obdelave po dnevih. Vrednosti so v tabeli spodaj.">
+          <path d="M0 10H480 M0 50H480 M0 90H480" stroke="currentColor" opacity=".18"/>
+          {% set step = 480 / stats|length %}
+          {% set width = [step * 0.72, 36]|min %}
+          {% for item in stats %}
+          {% set x = (loop.index0 + 0.5) * step - width/2 %}
+          <g><title>{{ date(item.day) }} · skupaj {{ item.jobs }}, neuspešne {{ item.failed }}</title>
+            <rect x="{{ x }}" y="{{ 90 - item.jobs * 80 / peak }}" width="{{ width }}" height="{{ item.jobs * 80 / peak }}" fill="currentColor"/>
+            <rect x="{{ x }}" y="{{ 90 - item.jobs * 80 / peak }}" width="{{ width }}" height="{{ item.failed * 80 / peak }}" fill="var(--rd-red)"/>
+          </g>
+          {% endfor %}
+        </svg>
+        <div class="rd-row rd-dates"><span>{{ date(stats[0].day) }}</span>{% if stats|length > 1 %}<span>{{ date(latest.day) }}</span>{% endif %}</div>
+      {% else %}<p>{{ 'Za zdaj ni dnevnih meritev.' if operations.fresh else 'Statistika ni na voljo ali je zastarela.' }}</p>{% endif %}
+      {% for job in operations.jobs %}
+        <form class="rd-row rd-line" method="post">{{ fields() }}<input type="hidden" name="job" value="{{ job.id }}">
+          <span>{{ job_labels.get(job.kind, 'Obdelava') }} · {{ 'v teku' if job.status == 'running' else 'čaka' }}</span>
+          <button name="action" value="cancel">Prekliči</button>
+        </form>
+      {% endfor %}
+      <form method="post" class="rd-row rd-line">{{ fields() }}
+        {% if operations.worker != 'ustavljeno' %}<button name="action" value="pause">Ustavi nove obdelave</button>{% endif %}
+        {% if operations.worker != 'deluje' %}<button name="action" value="resume">Nadaljuj obdelave</button>{% endif %}
+      </form>
+      {% else %}<p>Podatki Rodovnika trenutno niso dostopni.</p>{% endif %}
+    </section>
+    <section class="admin-panel">
+      <div class="rd-row">
+        <h2><i class="bi bi-cloud-check" aria-hidden="true"></i> Varnostne kopije</h2>
+        {% if backups %}{% set last = backups|last %}
+          <span class="rd-tag {{ 'rd-warn' if not last.ok or last.late }}">{{ 'Napaka' if not last.ok else 'Zamuda' if last.late else 'Uspešno' }}</span>
+        {% endif %}
+      </div>
+      {% if backups %}
+        <p>Zadnji poskus · <strong>{{ last.time }}</strong></p>
+        {% if last.late %}<p class="rd-error">Od zadnjega poskusa je minilo več kot 26 ur.</p>{% endif %}
+        <div class="rd-row"><strong>Uspešni · {{ backups|selectattr('ok')|list|length }}</strong><span class="rd-error">Neuspešni · {{ backups|rejectattr('ok')|list|length }}</span></div>
+        <div class="rd-history" aria-hidden="true">
+        {% for run in backups %}<span class="{{ 'rd-fail' if not run.ok }}" title="{{ run.time }} · {{ 'Uspešno' if run.ok else 'Napaka' }}">{{ '✓' if run.ok else '×' }}</span>{% endfor %}
+        </div>
+        <div class="rd-row rd-dates"><span>{{ backups[0].time[:11] }}</span><span>Najnovejši poskus →</span></div>
+        <details><summary>Potek kopiranja Rodovnika</summary>
+          {% for run in backups|reverse %}<div class="rd-row"><span>{{ run.time }}</span><strong>{{ 'Uspešno' if run.ok else 'Napaka' }}</strong></div>{% endfor %}
+        </details>
+      {% else %}<p>Podatki o strežniških kopijah Rodovnika niso na voljo ali so zastareli.</p>{% endif %}
+      {% if operations or stats %}
+        <div class="rd-metrics">
+          {% if stats %}<div>Gradivo v drevesih<b>{{ latest.stored|filesizeformat(true) }}</b></div>{% endif %}
+          {% if operations %}<div>Prosto na disku<b>{{ operations.free|filesizeformat(true) }}</b></div>{% endif %}
+        </div>
+      {% endif %}
+      {% if health %}
+      <details><summary>Stanje strežnika</summary>
+        <p>Storitve · {{ 'delujejo' if health.health and health.health.services == 'healthy' else 'preveri stanje' }}</p>
+        {% if health.installed is mapping and health.available is mapping %}
+        {% for name,version in health.installed.items() if version is string %}<p>{{ name }} · {{ version[:10] }} · {{ 'posodobljeno' if health.available[name] == version else 'na voljo je posodobitev' }}</p>{% endfor %}
+        {% endif %}
+        {% if health.backup is string %}<p>Obnovitvena točka · {{ health.backup }}</p>{% endif %}
+      </details>
+      {% endif %}
+    </section>
+  </div>
+  {% if stats %}
+  <details class="admin-panel">
+    <summary>Dnevne meritve · drevesa {{ latest.trees }} · osebe {{ latest.people }} · aktivni uporabniki {{ latest.active }} ({{ date(latest.day) }})</summary>
+    <div class="rd-scroll" tabindex="0" role="region" aria-label="Dnevne meritve">
+      <table><thead><tr>{% for col in ['Datum','Aktivni','Drevesa','Osebe','Gradivo','Branja','Obdelave','Neuspešne','Skupni čas','Povprečje'] %}<th scope="col">{{ col }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for item in stats|reverse %}
+        <tr><th scope="row">{{ date(item.day) }}</th><td>{{ item.active }}</td><td>{{ item.trees }}</td><td>{{ item.people }}</td><td>{{ item.stored|filesizeformat(true) }}</td><td>{{ item.readings }}</td><td>{{ item.jobs }}</td><td>{{ item.failed }}</td><td>{{ item.seconds|round(1) }} s</td><td>{{ (item.mean_seconds|round(1) ~ ' s') if item.mean_seconds != none else '–' }}</td></tr>
+      {% endfor %}</tbody></table>
+    </div>
+  </details>
+  {% endif %}
+  {% include "_site_accounts.html" %}
+</div>
+{% endblock %}
+{% block admin_scripts %}<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer src="{{ url_for('static', filename='script/site_admin.js') }}"></script>{% endblock %}

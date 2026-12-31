@@ -1,0 +1,75 @@
+<section class="admin-panel" id="racuni">
+  <div class="rd-row">
+    <h2><i class="bi bi-people" aria-hidden="true"></i> Uporabniški računi <small id="rd-count" aria-live="polite">{{ accounts|length }}</small></h2>
+    <div class="rd-row" id="rd-filters" hidden>
+      <input type="search" aria-label="Išči po uporabniškem imenu" placeholder="Išči po imenu…" id="rd-search">
+      <select aria-label="Stanje računa" id="rd-state">
+        <option value="">Vsa stanja</option><option>Aktiven</option><option>Začasno ustavljen</option><option>Ni aktiven</option><option>Izbris v teku</option><option>Preveri izbris</option>
+      </select>
+    </div>
+  </div>
+  <p>Za vsak račun izberi vsebine in klikni »Shrani pravice«. Začasna ustavitev velja za celoten račun anzemarinko.si. Skrbniški računi so izpuščeni.</p>
+  {% if not state.open %}<p>{% if state.trial_uid %}Pred odprtjem lahko poleg skrbnikov vstopi le označeni testni račun z dovoljenjem za Rodovnik.{% else %}Rodovnik je trenutno odprt samo za skrbnike. Izbrane pravice bodo veljale, ko omogočiš dostop prijavljenim z dovoljenjem.{% endif %}</p>{% endif %}
+  {% set services = [('additional', 'MarinKino', 'grant'), ('rodovnik', 'Rodovnik', 'rodovnik')] %}
+  <table class="rd-accounts" aria-label="Pravice uporabnikov">
+    <colgroup span="2"></colgroup>
+    <colgroup span="{{ services|length }}"></colgroup>
+    <colgroup span="2"></colgroup>
+    <thead>
+      <tr>
+        <th scope="col" rowspan="2">Uporabniško ime</th><th scope="col" rowspan="2">Stanje</th>
+        <th class="rd-choice" scope="colgroup" colspan="{{ services|length }}">Dostop</th>
+        <th class="rd-choice" scope="col" rowspan="2">Začasno ustavi račun</th><th scope="col" rowspan="2">Dejanja</th>
+      </tr>
+      <tr>
+        {% for key, label, field in services %}<th class="rd-choice" scope="col">{{ label }}</th>{% endfor %}
+      </tr>
+    </thead>
+    {% for member in accounts %}
+      {% set review = member.closure in ['review','failed','uncertain'] %}
+      {% set closing = member.closure and not review %}
+      {% set status = 'Preveri izbris' if review else 'Izbris v teku' if closing else 'Začasno ustavljen' if member.suspended else 'Aktiven' if member.active else 'Ni aktiven' %}
+      {% set selected = focus == member.name and impact %}
+      <tbody data-state="{{ status }}" id="account-{{ loop.index }}">
+        <tr>
+          <th scope="row">{{ member.name }}{% if not state.open and member.uid == state.trial_uid %} · Testni račun{% endif %}</th>
+          <td><span class="rd-tag {{ 'rd-warn' if status != 'Aktiven' }}">{{ status }}</span></td>
+          {% if closing %}
+          <td colspan="{{ services|length + 2 }}">{{ {'starting':'Začetek izbrisa','active':'Rok za preklic teče','extending':'Podaljševanje roka','expiring':'Zaključevanje izbrisa','cancelling':'Preklic v teku'}.get(member.closure,'Preveri stanje postopka') }}</td>
+          {% else %}
+          {% for key, service, field in services + [('suspended', 'Začasno ustavi račun', 'suspended')] %}
+          {% set label = service if key == 'suspended' else 'Dostop: ' ~ service %}
+          <td><label><input form="rights-{{ member.uid }}" type="checkbox" name="{{ key }}" aria-label="{{ label }} · {{ member.name }}" {% if member[field] %}checked{% endif %}><span>{{ label }}</span></label></td>
+          {% endfor %}
+          <td><div class="rd-row">
+            <form method="post" id="rights-{{ member.uid }}" action="#account-{{ loop.index }}">{{ fields(member) }}<input type="hidden" name="access_form" value="1"><button name="action" value="grants">Shrani pravice</button></form>
+            <form method="post" action="#account-{{ loop.index }}">{{ fields(member) }}<button class="rd-danger" name="action" value="preview" title="Preveri posledice izbrisa" aria-label="Preveri posledice izbrisa · {{ member.name }}"><i class="bi bi-trash" aria-hidden="true"></i> Preveri izbris</button></form>
+          </div></td>
+          {% endif %}
+        </tr>
+        {% if review or selected or member.closure in ['active','extending'] %}
+        <tr><td class="rd-detail" colspan="{{ services|length + 4 }}">
+          {% if review %}
+            <p role="alert">Začetek izbrisa ni potrjen. Pred morebitnim novim postopkom preveri pošto in posledice.</p>
+            <form method="post" class="rd-row">{{ fields(member) }}<input type="hidden" name="window" value="{{ member.window }}">{{ password() }}<button name="action" value="dismiss">Zaključi neuspešen poskus brez izbrisa</button></form>
+          {% elif closing %}
+            {% if can_close and state.open %}
+            <form method="post" class="rd-row">{{ fields(member) }}<input type="hidden" name="impact" value="{{ member.window }}">{{ password() }}<button name="action" value="reverse">Prekliči izbris</button></form>
+            {% else %}Preklic izbrisa trenutno ni omogočen.{% endif %}
+          {% endif %}
+          {% if selected %}
+            <h3>Posledice izbrisa · {{ member.name }}</h3>
+            {% for tree in impact.trees %}<p>Drevo {{ tree.id }} · <strong>{{ 'izbris' if tree.outcome=='delete' else 'ostane' }}</strong> · {{ tree.people }} oseb · {{ tree.files }} datotek · člani {% for m in members if m.uid in tree.members %}{{ m.name }}{{ ', ' if not loop.last }}{% endfor %}</p>
+            {% else %}<p>Izbris ne vpliva na nobeno drevo.</p>{% endfor %}
+            {% if impact.locked %}<p role="alert">Pred izbrisom dokončaj ali prekliči odprto združevanje dreves.</p>
+            {% elif can_close and state.open %}<form method="post" class="rd-row">{{ fields(member) }}<input type="hidden" name="impact" value="{{ impact.impact }}">{{ password() }}<button class="rd-danger" name="action" value="start">Začni postopek izbrisa</button></form>
+            {% else %}<p>Izbris računov trenutno ni omogočen.</p>{% endif %}
+            <a href="/admin/rodovnik#racuni">Zapri predogled</a>
+          {% endif %}
+        </td></tr>
+        {% endif %}
+      </tbody>
+    {% endfor %}
+  </table>
+  <p id="rd-empty" {% if accounts %}hidden{% endif %}>Ni uporabniških računov za prikaz.</p>
+</section>

@@ -31,8 +31,7 @@ def translation_links(html):
     return [
         anchor
         for anchor in Links(html).anchors
-        if urlsplit(anchor.get("href", "")).hostname
-        == "translate.google.com"
+        if urlsplit(anchor.get("href", "")).hostname == "translate.google.com"
     ]
 
 
@@ -344,4 +343,50 @@ def test_image_type_fix_keeps_missing_and_non_image_files_unavailable(
     assert (
         blog.app.test_client().get(f"/blog/image/{filename}").status_code
         == 404
+    )
+
+
+def test_public_blog_home_and_signed_in_route(blog):
+    app = blog.app
+    app.add_url_rule("/", "home", blog.module.blog_list)
+    app.before_request(blog.module.redirect_public_blog)
+    client = app.test_client()
+    response = client.get("/blog")
+    assert response.status_code == 301
+    assert response.location == "/"
+    assert response.cache_control.no_store
+    for path in ["/", "/blog?q=javna", "/blog?lang=en"]:
+        response = client.get(path)
+        assert response.status_code == 200
+        assert (
+            'rel="canonical" href="https://blog.example.com/"' in response.text
+        )
+        assert "Javna objava" in response.text
+        assert "Zasebni osnutek" not in response.text
+        assert translation_links(response.text)
+    with client.session_transaction() as session:
+        session["_user_id"] = "member"
+    assert client.get("/blog").status_code == 200
+
+
+def test_sitemap_includes_only_public_canonical_pages(blog):
+    from xml.etree import ElementTree
+
+    path = Path(blog.module.__file__).with_name("seo_bp.py")
+    spec = importlib.util.spec_from_file_location("test_seo", path)
+    seo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(seo)
+    seo.load_blog_posts = lambda: blog.posts
+    blog.app.register_blueprint(seo.seo_bp)
+    root = ElementTree.fromstring(
+        blog.app.test_client().get("/sitemap.xml").data
+    )
+    paths = [urlsplit(node.text).path for node in root.findall(".//{*}loc")]
+    assert sorted(paths) == sorted(
+        ["/", "/weather", "/memes", "/pod_krinko"]
+        + [
+            f"/blog/{slug}"
+            for slug, post in blog.posts.items()
+            if post["published"]
+        ]
     )

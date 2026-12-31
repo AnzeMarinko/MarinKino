@@ -40,7 +40,12 @@ def _deliver(message):
 
 
 def deliver_mail_job(job):
-    _deliver(job["payload"]["message"])
+    message = dict(job["payload"]["message"])
+    if check := message.pop("newsletter_check", None):
+        from newsletter import validate_delivery
+
+        validate_delivery(check, message["to"])
+    _deliver(message)
 
 
 def deliver_blog_mail_job(job):

@@ -87,6 +87,17 @@ def stats_fields(store):
     }
 
 
+def test_internal_routes_are_not_recorded(http):
+    paths = ("/_internal", "/_internal/new", "/rodovnik/_internal/test")
+    for path in paths:
+        http.app.add_url_rule(path, path, lambda: "ok")
+    for path in paths:
+        assert http.client.get(path).status_code == 200
+    assert not stats_fields(http.redis)
+    assert http.client.get("/article/not_internal").status_code == 200
+    assert stats_fields(http.redis)
+
+
 def test_unmatched_urls_share_one_counter_and_expire(http):
     for index in range(120):
         response = http.client.get(f"/scanner-{index}/secret-{index}.php")

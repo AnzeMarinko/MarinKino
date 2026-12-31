@@ -11,7 +11,7 @@
  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">document.addEventListener('DOMContentLoaded',function(){var d=document.getElementById('draftWarning');if(d&&d.showModal)d.showModal();});</script>
  {% endif %}
  <div class="blog-reading-shell">
-  <nav class="blog-breadcrumb" aria-label="Pot do objave"><a href="/blog"><i class="bi bi-arrow-left" aria-hidden="true"></i> Vsi zapisi</a><span aria-current="page">{{ post.title }}</span></nav>
+  <nav class="blog-breadcrumb" aria-label="Pot do objave"><a href="{{ blog_start }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Vsi zapisi</a><span aria-current="page">{{ post.title }}</span></nav>
   <article class="blog-article" itemscope itemtype="https://schema.org/BlogPosting">
    <header class="blog-article-header">
     <p class="blog-kicker">Sončnice · <span class="notranslate" translate="no" data-blog-title>Rože dobrega</span></p>
@@ -35,7 +35,7 @@
    {% elif post.image %}<figure class="blog-article-image"><img src="{{ url_for('blog.blog_image_file', file_name=post.image) }}" alt="{{ post.image_desc or post.title }}" itemprop="image" decoding="async">{% if post.image_desc %}<figcaption>{{ post.image_desc }}</figcaption>{% endif %}</figure>{% endif %}
    <details class="blog-toc" id="blogToc" hidden><summary>V tem zapisu <i class="bi bi-list-ul" aria-hidden="true"></i></summary><nav aria-label="Kazalo zapisa" id="blogTocLinks"></nav></details>
    <div class="blog-content" itemprop="articleBody">{{ post.content_html|safe }}</div>
-   <footer class="blog-article-footer"><span><i class="bi bi-flower1" aria-hidden="true"></i> Hvala, ker bereš.</span><a class="blog-text-link" href="/blog">Nazaj na vse zapise <i class="bi bi-arrow-right" aria-hidden="true"></i></a></footer>
+   <footer class="blog-article-footer"><span><i class="bi bi-flower1" aria-hidden="true"></i> Hvala, ker bereš.</span><a class="blog-text-link" href="{{ blog_start }}">Nazaj na vse zapise <i class="bi bi-arrow-right" aria-hidden="true"></i></a></footer>
   </article>
   {% if related_posts %}<section class="blog-related" aria-labelledby="blog-related-title"><h2 id="blog-related-title">Preberi tudi</h2><ul>{% for related in related_posts %}<li><a href="{{ url_for('blog.blog_post', post_id=related.id) }}"><span>{{ related.title }}</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></li>{% endfor %}</ul></section>{% endif %}
   {% include 'partials/blog_subscribe_banner.html' %}

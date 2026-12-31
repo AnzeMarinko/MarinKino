@@ -5,6 +5,7 @@ import secrets
 import smtplib
 import ssl
 from datetime import date
+from email.headerregistry import Address
 from email.message import EmailMessage
 from typing import List
 
@@ -142,18 +143,32 @@ def send_mail(
     blog=False,
     rodovnik=False,
     illustration=False,
+    invitation_brand=None,
 ):
     """Send email using Gmail SMTP"""
     msg = EmailMessage()
 
     account_mail = batch_id in {
-        "new_user_setup", "reset_password", "email_change", "email_change_notice"
+        "site_news_2027",
+        "new_user_setup",
+        "reset_password",
+        "email_change",
+        "email_change_notice",
     }
-    sender = "anzemarinko.si" if account_mail else "MarinKino"
-    msg["From"] = (
-        f"{'Rože dobrega' if blog else 'Rodovnik' if rodovnik else sender}"
-        f" <{os.getenv('MAIL_SENDER')}>"
-    )
+    if blog:
+        sender = "Rože dobrega"
+    elif rodovnik:
+        sender = "Rodovnik"
+    elif batch_id == "new_user_setup" and invitation_brand in {
+        "Rodovnik",
+        "MarinKino",
+    }:
+        sender = invitation_brand
+    else:
+        sender = "anzemarinko.si" if account_mail else "MarinKino"
+    if sender != "anzemarinko.si":
+        sender += " (anzemarinko.si)"
+    msg["From"] = Address(sender, addr_spec=os.environ["MAIL_SENDER"])
     msg["To"] = ", ".join(to) if isinstance(to, list) else to
 
     if cc:
@@ -167,7 +182,7 @@ def send_mail(
 
     if html:
         msg.add_alternative(html, subtype="html")
-        if rodovnik and illustration:
+        if illustration and (rodovnik or invitation_brand == "Rodovnik"):
             msg.get_payload()[-1].add_related(
                 pathlib.Path(__file__).with_name("lipa.png").read_bytes(),
                 maintype="image",

@@ -207,17 +207,53 @@ def file_entry(identifier, title, path, secrets=()):
     return entry
 
 
+def _snapshot_document(path):
+    with regular_file(path) as descriptor:
+        payload = os.read(descriptor, MAX_SNAPSHOT_BYTES + 1)
+    if len(payload) > MAX_SNAPSHOT_BYTES:
+        raise ValueError("Snapshot exceeds limit")
+    document = json.loads(payload)
+    generated = datetime.fromisoformat(document["generated_at"])
+    if generated.tzinfo is None:
+        raise ValueError("Snapshot requires a timezone")
+    return document, generated
+
+
+def genealogy_backups(path=HOST_SNAPSHOT):
+    """Read only recent host telemetry and convert UTC runs to local time."""
+    from zoneinfo import ZoneInfo
+
+    try:
+        document, generated = _snapshot_document(path)
+        now = datetime.now(timezone.utc)
+        if not 0 <= (now - generated).total_seconds() <= 180:
+            return []
+        rows = document.get("rodovnik_backups")
+        if not isinstance(rows, list) or len(rows) > 30:
+            return []
+        results = []
+        for row in rows:
+            if not isinstance(row.get("ok"), bool):
+                return []
+            stamp = datetime.strptime(row["time"], "%Y-%m-%d %H:%M").replace(
+                tzinfo=timezone.utc
+            )
+            if stamp > generated:
+                return []
+            results.append(dict(
+                time=stamp.astimezone(ZoneInfo("Europe/Ljubljana")).strftime("%d. %m. %Y · %H:%M"),
+                ok=row["ok"],
+                late=now - stamp > timedelta(hours=26),
+            ))
+        return results
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return []
+
+
 def host_snapshot(path=HOST_SNAPSHOT):
     """Validate bounded data without interpreting paths or commands."""
     try:
-        with regular_file(path) as descriptor:
-            payload = os.read(descriptor, MAX_SNAPSHOT_BYTES + 1)
-        if len(payload) > MAX_SNAPSHOT_BYTES:
-            raise ValueError("Snapshot exceeds limit")
-        document = json.loads(payload)
-        generated = datetime.fromisoformat(document["generated_at"])
-        if generated.tzinfo is None:
-            raise ValueError("Snapshot requires a timezone")
+        document, generated = _snapshot_document(path)
         entries = document["entries"]
         if not isinstance(entries, list) or len(entries) > 24:
             raise ValueError("Invalid source list")

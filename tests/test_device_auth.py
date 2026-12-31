@@ -498,3 +498,49 @@ def test_restored_redis_devices_cannot_restore_pre_password_change_cookie(
     # Simulate old device records restored after a crash or Redis backup.
     auth.redis.zadd(key, previous)
     assert_logged_out(stolen)
+
+
+@pytest.mark.parametrize(
+    "services,brand",
+    [
+        (["rodovnik"], "Rodovnik"),
+        (["additional"], "MarinKino"),
+        (["rodovnik", "additional"], "anzemarinko.si"),
+        ([], "anzemarinko.si"),
+    ],
+)
+def test_invitation_and_first_password_page(
+    auth, monkeypatch, services, brand
+):
+    from jinja2 import FileSystemLoader
+
+    client = auth.app.test_client()
+    monkeypatch.setenv("RODOVNIK_ENABLED", "0")
+    assert login(client).status_code == 302
+    monkeypatch.setenv("RODOVNIK_ENABLED", "1")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://example.test")
+    auth.module.is_current_admin_view.return_value = True
+    monkeypatch.setattr(auth.module.requests, "post", Mock())
+    auth.app.jinja_loader = FileSystemLoader(
+        Path(__file__).resolve().parents[1] / "src/templates"
+    )
+    auth.app.jinja_env.globals.update(
+        csrf_token=lambda: "test", domain="example.test"
+    )
+    data = dict(username="janez", email="test@example.test", access_form="1")
+    data.update(dict.fromkeys(services, "on"))
+    response = client.post("/admin/register", data=data)
+    assert response.status_code == 302
+    auth.module.queue_mail.assert_called_once()
+    mail = auth.module.queue_mail.call_args.kwargs
+    assert mail["invitation_brand"] == brand
+    link = mail["text"].splitlines()[-3]
+    assert link.startswith("https://example.test/password/reset/")
+    assert link in mail["html"]
+    assert mail["illustration"] == (brand == "Rodovnik")
+    assert ("cid:lipa" in mail["html"]) == mail["illustration"]
+    page = client.get(link.removeprefix("https://example.test"))
+    assert page.status_code == 200
+    for part in (mail["subject"], mail["html"], mail["text"], page.text):
+        assert ("Rodovnik" in part) == ("rodovnik" in services)
+        assert ("MarinKino" in part) == ("additional" in services)

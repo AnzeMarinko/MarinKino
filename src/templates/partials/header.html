@@ -2,11 +2,17 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ pagetitle|default(brand|default('anzemarinko.si'), true) }}</title>
 
+{% if account_view %}
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<meta name="application-name" content="Račun anzemarinko.si">
+{% else %}
 <!-- SEO Meta Tags -->
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="bingbot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 
+{% endif %}
 <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 <link href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" rel="stylesheet">
@@ -22,8 +28,10 @@
 <meta name="theme-color" content="#ffcc5c">
 <meta name="msapplication-TileColor" content="#ffcc5c">
 
+{% if not account_view %}
 <!-- Canonical URL -->
-<link rel="canonical" href="https://{{ domain }}{{ request.path }}">
+{% set canonical_path = '/' if request.endpoint == 'blog.blog_list' else request.path %}
+<link rel="canonical" href="https://{{ domain }}{{ canonical_path }}">
 
 <!-- Open Graph / Facebook & Social Networks -->
 {% if blog_view == "blog" and post %}
@@ -82,11 +90,11 @@
 <meta property="og:image" content="https://{{ domain }}/static/{{ icons }}/android-chrome-512x512.png">
 <meta property="og:image:type" content="image/png">
 {% endif %}
-<meta property="og:url" content="https://{{ domain }}{{ request.path }}">
+<meta property="og:url" content="https://{{ domain }}{{ canonical_path }}">
 <meta property="og:locale" content="sl_SI">
 
 <!-- Alternate Language -->
-<link rel="alternate" hreflang="sl" href="https://{{ domain }}{{ request.path }}">
+<link rel="alternate" hreflang="sl" href="https://{{ domain }}{{ canonical_path }}">
 
 <!-- Structured Data (JSON-LD) -->
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="application/ld+json">
@@ -171,4 +179,6 @@
   }
 }
 </script>
+{% endif %}
+
 {% endif %}

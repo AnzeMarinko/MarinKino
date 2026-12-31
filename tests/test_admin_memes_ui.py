@@ -181,6 +181,7 @@ def ui(tmp_path):
             return jsonify(error="simulated mail failure")
         return render_template(
             "admin_mailing.html",
+            campaign="new-year-2027", editions={"both": "Rodovnik in MarinKino", "tree": "Rodovnik"},
             recipients=[{"name": "Ana", "emails": ["ana@example.test"]}],
         )
 
@@ -549,12 +550,14 @@ def test_browser_mail_confirmation_and_error(browser):
     page.locator('[data-send-mail="true"]').click()
     page.locator("#cancelMail").click()
     assert browser.ui.mails == []
+    page.select_option("#mailEdition", "tree")
+    assert page.locator("#mailPreview").get_attribute("href").endswith("edition=tree")
     page.locator('[data-send-mail="false"]').click()
     page.locator("#confirmMail").click()
     page.get_by_text(
         "Pošiljanja ni bilo mogoče potrditi.", exact=False
     ).wait_for()
-    assert browser.ui.mails == [{"whole_list": "false"}]
+    assert browser.ui.mails == [{"whole_list": "false", "campaign": "new-year-2027", "edition": "tree"}]
 
 
 def test_browser_meme_history_and_delete(browser):
@@ -665,8 +668,12 @@ def test_mail_recipient_count_excludes_users_without_email(ui):
         and node.name == "send_admin_emails"
     )
     view.decorator_list = []
+    import newsletter
+
     send = Mock(return_value={})
     namespace = dict(
+        newsletter=SimpleNamespace(CAMPAIGN=newsletter.CAMPAIGN, rollout=lambda: None, edition=newsletter.edition),
+        newsletter_message=lambda version: {"text": version},
         json=json,
         datetime=datetime,
         request=request,
@@ -686,7 +693,7 @@ def test_mail_recipient_count_excludes_users_without_email(ui):
         namespace,
     )
     with ui.app.test_request_context(
-        "/admin/send_emails", method="POST", json={"whole_list": "true"}
+        "/admin/send_emails", method="POST", json={"whole_list": "true", "campaign": "new-year-2027"}
     ):
         result = namespace["send_admin_emails"]()
     assert result["queued"] == 1

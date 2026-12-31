@@ -73,8 +73,11 @@ Preveri poštnega ponudnika in dnevnik. Pri ponovitvi navadne napake se
   velja 24 ur. Gesel ne pošiljaj v predlogih ali dnevnikih.
 - **Pregled in blog:** filter lahko hitro ponastaviš; široke tabele se na
   telefonu pomikajo znotraj svojega okvirja.
-- **E-pošta:** izberi prejemnike in predlogo, preglej vsebino in potrdi
-  pošiljanje. Oddaja v vrsto še ni potrdilo o dostavi.
+- **E-pošta:** select an edition for **Odpri predogled** or **Pošlji test
+  sebi**. Preview sends nothing; a confirmed test goes only to your saved
+  addresses. Review the recipient list before confirming **Pošlji vsem
+  uporabnikom**. Each eligible account receives its own access-based edition,
+  independent of the preview selection. A queued message is not proof of delivery.
 - **Dnevniki:** lokalno iskanje zoži že naložene vrstice; gumb za zadnji
   dogodek premakne prikaz na konec. Privzeto se prikaže do 100 vrstic iz
   zadnjih treh dni; za več izberi 200 vrstic ali vse razpoložljivo obdobje.
@@ -87,3 +90,25 @@ Preveri poštnega ponudnika in dnevnik. Pri ponovitvi navadne napake se
 Filmov in glasbe ne pripravlja javna administracija. Za pretvorbo in urejanje
 metapodatkov uporabi ločen [lokalni postopek](adding_data.md). Namestitev,
 kopije in dnevniki gostitelja so opisani v [varnostnih navodilih](security.md).
+
+## Shared account access
+
+When inviting a user, select MarinKino and Rodovnik independently. Only
+Rodovnik is selected by default. The invitation and first password page
+name only the selected services. With both or neither selected, the sender
+is the shared account domain. Sign-in, sign-out and password recovery
+use the neutral account identity. An invitation does not override the
+audience restriction. To change an existing account, open
+**Rodovnik in dostop**, select the services in the user's row and choose
+**Shrani pravice**. Suspending the account blocks both without clearing the
+selections. Neither checkbox controls public pages or grants tree membership.
+
+**Samo administrator** overrides individual Rodovnik selections. If the
+audience metadata has a designated stable account ID in `trial_uid`, the
+panel identifies the test account. That account can enter during restricted
+access only with its normal Rodovnik permission. Removing that permission
+blocks entry. A reused login name does not inherit the exception. The
+exception grants no administrative role or private tree membership. Switching
+to **Prijavljeni z dovoljenjem** admits eligible accounts with Rodovnik
+checked. Accounts predating separate controls keep their previous eligibility
+until explicitly unchecked. Review selections before opening access.

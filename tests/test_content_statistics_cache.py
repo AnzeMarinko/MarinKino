@@ -215,3 +215,31 @@ def test_blog_language_measurement_does_not_guess_historical_languages():
     assert summary == {
         "total": 0, "translated": 0, "percentage": 0, "rows": []
     }
+
+
+def test_dashboard_omits_internal_rodovnik_checks_before_ranking():
+    redis = fakeredis.FakeRedis(decode_responses=True)
+    checks = {
+        "GET /_internal/rodovnik/session": 3442,
+        "GET /_internal/rodovnik/accounts": 43871,
+        "POST /_internal/rodovnik/notify": 120,
+        "HEAD /_internal": 3,
+        "GET /rodovnik/_internal/queue?test=1": 10,
+        "/_internal/other": 5,
+    }
+    mixed = {**checks, "GET /rodovnik/": 4}
+    redis.hset("stats:daily:2026-11-05:reader:200 OK", mapping=mixed)
+    redis.hset("stats:daily:2026-11-05:service:200 OK", mapping=checks)
+    redis.hset("stats:monthly:2026-11", mapping=mixed)
+    redis.hset("stats:monthly:2026-10", mapping=checks)
+    result = admin_statistics.collect_statistics(redis, {}, date(2026, 11, 6))
+    assert result["users"] == ["reader"]
+    assert result["access_stats_users"] == {
+        "2xx": {
+            "2026-11-05": {
+                "reader": {"routes": "4x GET /rodovnik/", "count": 4}
+            }
+        }
+    }
+    assert result["access_stats_monthly"] == {"2026-11": {"/rodovnik/": 4}}
+    assert redis.hlen("stats:monthly:2026-11") == len(mixed)

@@ -502,7 +502,8 @@ def test_guest_sections(entertainment, path, icons):
     page = BeautifulSoup(response.data, "html.parser")
     for section in (page.select_one(".site-nav-links"), page.footer):
         links = {a["href"] for a in section.select("a[href]")}
-        assert {"/blog", "/weather", "/pod_krinko"} <= links
+        assert {"/", "/weather", "/pod_krinko"} <= links
+        assert "/blog" not in links
         assert links.isdisjoint(
             {"/movies", "/music", "/suggestions", "/rodovnik/"}
         )

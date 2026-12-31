@@ -9,7 +9,7 @@
         {% else %}<p>Filmi, glasba, šale in majhni odmori za družino in prijatelje. Vsebine v slovenščini, brez oglasov.</p><a class="site-footer-more" href="/suggestions">Imaš idejo za izboljšavo? <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
       </div>
       <nav aria-label="Povezave v nogi"><h2>{{ 'Razišči' if limited_view or blog_brand else 'Za dober večer' }}</h2><ul class="site-footer-links">
-        <li><a href="/blog">{{ 'Vsi zapisi' if blog_brand else 'Blog' }}</a></li>
+        <li><a href="{{ blog_start }}">{{ 'Vsi zapisi' if blog_brand else 'Blog' }}</a></li>
         {% if limited_view or blog_brand or show_trees %}
           <li><a href="/blog/o-blogu">O blogu</a></li>
           <li><a href="/blog/o-meni">O avtorju</a></li>

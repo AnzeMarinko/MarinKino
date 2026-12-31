@@ -1,13 +1,15 @@
 {% extends "mail_base.html" %}
 {% set account_mail = true %}
 {% from 'partials/mail_components.html' import button, fallback, note %}
-{% block mail_title %}Dobrodošli na anzemarinko.si{% endblock %}
-{% block mail_preheader %}Vaš račun je pripravljen. Nastavite geslo.{% endblock %}
+{% block mail_title %}{{ invite.title if invite else "Povabilo na anzemarinko.si" }}{% endblock %}
+{% block mail_preheader %}Nastavi geslo za račun anzemarinko.si.{% endblock %}
 {% block mail_content %}
-<p style="margin:0 0 16px;">Vaš uporabniški račun je ustvarjen. Za prijavo na anzemarinko.si nastavite geslo.</p>
-{% call note() %}<strong>Uporabniško ime:</strong> {{ username }}<br>Geslo nastavite prek enkratne povezave. Velja {% if expiry_minutes >= 60 %}{{ (expiry_minutes / 60)|round|int }} ur{% else %}{{ expiry_minutes }} minut{% endif %}.{% endcall %}
+{% if invite and invite.brand == 'Rodovnik' and embed_illustration %}<img src="cid:lipa" width="520" style="display:block;width:100%;max-width:520px;height:auto;margin-bottom:20px;" alt="Odprta matična knjiga pred vasjo in lipo">{% endif %}
+<p style="margin:0 0 16px;">{% if invite %}{{ invite.intro }}{% endif %}</p>
+<p>Nastavi geslo za račun anzemarinko.si. Nato se prijavi s svojim uporabniškim imenom.</p>
+{% call note() %}<strong>Uporabniško ime:</strong> {{ username }}<br>Enkratna povezava za nastavitev gesla velja {% if expiry_minutes >= 60 %}{{ (expiry_minutes / 60)|round|int }} ur{% else %}{{ expiry_minutes }} minut{% endif %}.{% endcall %}
 {{ button(reset_link, 'Nastavi geslo in začni') }}
-{{ fallback(reset_link, 'Če gumb ne deluje, odprite spodnjo povezavo:') }}
+{{ fallback(reset_link, 'Če gumb ne deluje, odpri spodnjo povezavo:') }}
 <p style="margin:22px 0 0;">Lep pozdrav,<br>Anže Marinko</p>
 {% endblock %}
-{% block mail_footer %}To sporočilo ste prejeli ob ustvarjanju računa anzemarinko.si.{% endblock %}
+{% block mail_footer %}To povabilo je namenjeno samo tebi. Povezave ne posreduj drugim.{% endblock %}

@@ -168,6 +168,11 @@ def add_headers(response, production=False):
     return response
 
 
+def internal_path(path):
+    """Exclude internal endpoints, including historic counters with queries."""
+    return "_internal" in path.partition("?")[0].split("/")
+
+
 def record_response(response, redis):
     """Keep bounded route counters without visitor IPs or geolocation."""
     if request.blueprint in {"fitness", "legacy_fitness"}:
@@ -175,7 +180,8 @@ def record_response(response, redis):
     if request.endpoint in {"static", "healthz", "csrf_token", "app_version"}:
         return response
     if (
-        "/file/" in request.path
+        internal_path(request.path)
+        or "/file/" in request.path
         or "/hls/" in request.path
         or "/blog/image/" in request.path
         or "video-progress" in request.path

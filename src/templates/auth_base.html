@@ -5,7 +5,7 @@
   <div class="auth-layout">
     <aside class="auth-intro">
       <span class="auth-eyebrow">anzemarinko.si · {% block eyebrow %}Tvoj račun{% endblock %}</span>
-      <div class="auth-emblem" aria-hidden="true"><i class="bi {% block icon %}bi-person-circle{% endblock %}"></i></div>
+      <div class="auth-emblem" aria-hidden="true">{% block emblem %}<i class="bi {% block icon %}bi-person-circle{% endblock %}"></i>{% endblock %}</div>
       <h1>{% block heading %}{% endblock %}</h1>
       <p class="auth-lead">{% block intro %}{% endblock %}</p>
       {% set tip_content %}{% block tip %}{% endblock %}{% endset %}

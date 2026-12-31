@@ -6,7 +6,7 @@
   <nav class="navbar navbar-expand-xxl site-navbar" aria-label="Glavna navigacija">
     <div class="container-fluid site-nav-inner">
       <a class="navbar-brand site-brand" href="{{ brand_url }}" aria-label="{{ brand }} · začetna stran">
-        <img src="{{ url_for('static', filename=logo) }}" width="38" height="38" alt="">
+        {% if account_view %}<i class="bi bi-person-circle fs-3" aria-hidden="true"></i>{% else %}<img src="{{ url_for('static', filename=logo) }}" width="38" height="38" alt="">{% endif %}
         <span><strong>{{ brand }}</strong><small>{{ tagline }}</small></span>
       </a>
       {% if not game_view %}{% include "partials/language_selector.html" %}{% endif %}
@@ -28,9 +28,9 @@
             {% set links = links + [('/suggestions', 'Predlogi', 'lightbulb')] %}
           {% endif %}
           {% for href, label, icon in links %}
-          {% set active = (path == href or path.startswith(href + '/')) and not ((limited_view or show_trees) and href == '/blog' and path in ['/blog/o-blogu', '/blog/o-meni']) %}
+          {% set active = (path == href or path.startswith(href + '/') or (path == '/' and href == '/blog' and not current_user.is_authenticated)) and not ((limited_view or show_trees) and href == '/blog' and path in ['/blog/o-blogu', '/blog/o-meni']) %}
           <li class="nav-item">
-            <a class="nav-link {{ 'active' if active else '' }}" href="{{ href }}" {% if active %}aria-current="page"{% endif %} {% if href == '/pod_krinko' %}translate="no" data-game-link{% endif %}>
+            <a class="nav-link {{ 'active' if active else '' }}" href="{{ '/' if href == '/blog' and not current_user.is_authenticated else href }}" {% if active %}aria-current="page"{% endif %} {% if href == '/pod_krinko' %}translate="no" data-game-link{% endif %}>
               {% if href == '/rodovnik/' %}
               <img src="{{ url_for('static', filename='rodovnik-family.png') }}" width="20" height="20" alt="">
               {% else %}

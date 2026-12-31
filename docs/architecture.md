@@ -23,6 +23,15 @@ Nginx streže statiko in dovoljene medije; dovoljenje za zasebne datoteke
 pred prenosom preveri Flask. Datotek z gesli, pošto ali opravili ne objavljaj
 z neposrednim Nginx `alias` na celotno `data/`.
 
+### Public blog URLs
+
+For guests, `/` serves the blog and a bare `/blog` returns a non-cacheable
+301 to `/`. Keep query-based search, translations and pagination available
+on `/blog`. Signed-in users keep their account-specific home and direct
+access to `/blog`. Never apply this redirect unconditionally at the proxy.
+The sitemap lists the public root, weather, memes, Pod krinko and published
+posts, not account forms or the duplicate blog address.
+
 ## Komponente
 
 | Del | Odgovornost |

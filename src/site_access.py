@@ -12,10 +12,10 @@ def enabled():
     return os.getenv("RODOVNIK_ENABLED") == "1"
 
 
-def identity(restricted=True):
+def identity(restricted=True, *, rodovnik=True):
     return {
         "site_id": uuid.uuid4().hex,
-        "grants": {"additional": not restricted},
+        "grants": {"additional": not restricted, "rodovnik": rodovnik},
     }
 
 
@@ -26,6 +26,7 @@ def validate(users):
         if (
             not re.fullmatch("[a-f0-9]{32}", uid)
             or uid in seen
+            or type(row.get("grants", {}).get("rodovnik", True)) is not bool
             or type(row.get("grants", {}).get("additional")) is not bool
         ):
             raise ValueError("Invalid website account migration")
@@ -70,6 +71,62 @@ def additional(row):
     )
 
 
+def genealogy_grant(row):
+    # Before per-account controls, the global audience covered every account.
+    return row.get("grants", {}).get("rodovnik", True) is True
+
+
+def invitation(row):
+    """Describe assigned services without changing access."""
+    kino = additional(row)
+    trees = enabled() and genealogy_grant(row)
+    if trees and kino:
+        return {
+            "brand": "anzemarinko.si",
+            "title": "Povabilo v Rodovnik in MarinKino",
+            "intro": (
+                "Z enim računom lahko raziskuješ družinsko drevo v Rodovniku "
+                "in odkrivaš filme ter glasbo v MarinKinu."
+            ),
+        }
+    if trees:
+        return {
+            "brand": "Rodovnik",
+            "title": "Povabilo v Rodovnik",
+            "intro": (
+                "Ustvari in raziskuj svoje družinsko drevo. Začni z imeni, "
+                "ki jih poznaš, dodaj družinske fotografije in povabi "
+                "sorodnike k sodelovanju."
+            ),
+        }
+    if kino:
+        return {
+            "brand": "MarinKino",
+            "title": "Povabilo v MarinKino",
+            "intro": "Odkrij filme, glasbo in zgodbe za vso družino.",
+        }
+    return {
+        "brand": "anzemarinko.si",
+        "title": "Povabilo na anzemarinko.si",
+        "intro": "Nastavi geslo za svoj račun anzemarinko.si.",
+    }
+
+
+def trial_member(row, state):
+    uid = row.get("site_id")
+    return bool(uid and uid == state.get("trial_uid") and genealogy_grant(row))
+
+
+def in_audience(row, state):
+    return state["open"] or trial_member(row, state)
+
+
+def genealogy_access(row, opened):
+    return not blocked(row) and (
+        bool(row.get("is_admin")) or (opened and genealogy_grant(row))
+    )
+
+
 def reserved(path, name):
     return name.casefold() in metadata(path).get("reserved_names", [])
 
@@ -86,7 +143,7 @@ def reserve_name(path, name):
 def destination(target, row, opened):
     if re.fullmatch(r"/account/email/confirm/[A-Za-z0-9_-]{43}", target or ""):
         return target
-    if opened or row.get("is_admin"):
+    if genealogy_access(row, opened):
         if re.fullmatch(
             r"/rodovnik/[A-Za-z0-9_/-]*(?:\?[a-zA-Z0-9_=&-]*)?(?:#[\w-]+)?",
             target or "",
@@ -141,6 +198,7 @@ def profile(name, row):
         active=not blocked(row) and not row.get("must_set_password", False),
         additional=additional(row),
         suspended=bool(row.get("suspended")),
+        rodovnik=genealogy_grant(row),
         grant=row.get("grants", {}).get("additional", True),
         deadline=row.get("closure", {}).get("deadline"),
     )

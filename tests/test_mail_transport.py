@@ -88,3 +88,44 @@ def test_explicit_smtp_rejection_stays_retryable_despite_telemetry_outage(
         with pytest.raises(type(failure)) as error:
             _deliver({"to": "reader@example.invalid"})
     assert error.value is failure
+
+
+@pytest.mark.parametrize(
+    "options,expected",
+    [
+        ({}, "MarinKino (anzemarinko.si)"),
+        ({"rodovnik": True}, "Rodovnik (anzemarinko.si)"),
+        ({"batch_id": "reset_password"}, "anzemarinko.si"),
+        ({"batch_id": "email_change"}, "anzemarinko.si"),
+        ({"batch_id": "new_user_setup"}, "anzemarinko.si"),
+        (
+            {"batch_id": "new_user_setup", "invitation_brand": "Rodovnik"},
+            "Rodovnik (anzemarinko.si)",
+        ),
+        (
+            {"batch_id": "new_user_setup", "invitation_brand": "MarinKino"},
+            "MarinKino (anzemarinko.si)",
+        ),
+    ],
+)
+def test_sender_display_name(mailer, options, expected):
+    from email.parser import BytesParser
+    from email.policy import default
+
+    mailer.module.send_mail(to="reader@example.invalid", **options)
+    message = mailer.smtp.send_message.call_args.args[0]
+    parsed = BytesParser(policy=default).parsebytes(message.as_bytes())
+    assert parsed["From"].addresses[0].display_name == expected
+
+
+def test_tree_setup_embeds_invitation_illustration(mailer):
+    mailer.module.send_mail(
+        to="reader@example.invalid",
+        batch_id="new_user_setup",
+        invitation_brand="Rodovnik",
+        illustration=True,
+        html='<img src="cid:lipa">',
+    )
+    message = mailer.smtp.send_message.call_args.args[0]
+    images = [p for p in message.walk() if p.get_content_type() == "image/png"]
+    assert len(images) == 1 and images[0]["Content-ID"] == "<lipa>"

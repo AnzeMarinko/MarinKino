@@ -1,15 +1,18 @@
 {% if not is_for_mail %}
   {% set public_view = not current_user.is_authenticated or view_as == 'anonymous' %}
+  {% set blog_start = '/blog' if current_user.is_authenticated else '/' %}
   {% set limited_view = public_view or g.restricted %}
   {% set show_trees = site_visible and not public_view %}
   {% set game_view = request.endpoint in ['misc.pod_krinko', 'misc.pod_krinko_limit'] %}
   {% set blog_brand = not (weather_view or game_view) and (limited_view or blog_view == 'blog') %}
-  {% if game_view %}
+  {% if account_view %}
+    {% set brand, tagline, brand_url = 'anzemarinko.si', 'Tvoj račun', '/rodovnik/' if show_trees and limited_view else '/' %}
+  {% elif game_view %}
     {% set brand, tagline, brand_url, icons = 'Pod krinko', 'Besedna družabna igra', '/pod_krinko', 'pod_krinko_favicon_io' %}
   {% elif weather_view %}
     {% set brand, tagline, brand_url, icons = 'Vreme', 'Vremenska napoved', '/weather', 'weather_favicon_io' %}
   {% elif blog_brand %}
-    {% set brand, tagline, brand_url, icons = 'Sončnice', 'Rože dobrega', '/blog', 'blog_favicon_io' %}
+    {% set brand, tagline, brand_url, icons = 'Sončnice', 'Rože dobrega', blog_start, 'blog_favicon_io' %}
   {% else %}
     {% set brand, tagline, brand_url, icons = 'MarinKino', 'Čas za razvedrilo', '/', 'favicon_io' %}
   {% endif %}
@@ -44,7 +47,9 @@
 
 {% if not is_for_mail %}<div id="main-content" tabindex="-1">{% endif %}{% block content %}{% endblock %}{% if not is_for_mail %}</div>{% endif %}
 
-{% if not is_for_mail and not fullscreenbutton and not is_music %}
+{% if account_view %}
+  <footer class="text-center py-4"><small>Račun anzemarinko.si · <a href="mailto:anze@anzemarinko.si">Pomoč pri prijavi</a></small></footer>
+{% elif not is_for_mail and not fullscreenbutton and not is_music %}
     {% include "partials/footer.html" %}
 {% endif %}
 

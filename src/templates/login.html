@@ -1,10 +1,11 @@
 {% extends "auth_base.html" %}
+{% set account_view = true %}
 {% from "partials/auth_fields.html" import password_field %}
-{% block heading %}Bog daj, dobrodošel!{% endblock %}
-{% block intro %}<i class="bi bi-stars" aria-hidden="true"></i> Prijava za dostop do dodatnih razvedrilnih vsebin za družino in prijatelje.{% endblock %}
+{% block heading %}Prijava v račun anzemarinko.si{% endblock %}
+{% block intro %}Po prijavi lahko odpreš vsebine, do katerih imaš dostop.{% endblock %}
 {% block form_title %}Prijava{% endblock %}
 {% block description %}Vnesi uporabniško ime in geslo svojega računa.{% endblock %}
-{% block tip %}<i class="bi bi-person-check" aria-hidden="true"></i><span>Dostop prejmeš s povabilom. Ob prvi prijavi nastavi geslo prek povezave v e-pošti.</span>{% endblock %}
+{% block tip %}<i class="bi bi-person-check" aria-hidden="true"></i><span>Dostop prejmeš s povabilom. Pred prvo prijavo nastavi geslo prek povezave v povabilu.</span>{% endblock %}
 {% block auth_content %}
 <form method="post" class="auth-form" autocomplete="on" data-submit-feedback>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -106,8 +106,20 @@ def test_internal_session_is_private_and_grants_apply_immediately(
         client.get("/_internal/rodovnik/session", headers=headers).status_code
         == 403
     )
-    from site_access import change_access
+    from site_access import change_access, metadata, state_path
 
+    path = tmp_path / "users"
+    state_path(path).write_text(json.dumps(dict(metadata(path), trial_uid=accounts["x"]["site_id"])))
+    session = client.get("/_internal/rodovnik/session", headers=headers).json
+    assert session["admin"] is False
+    directory = client.get("/_internal/rodovnik/accounts", headers=headers).json
+    assert not directory["open"] and directory["accounts"][0]["trial"]
+    assert client.get("/film").status_code == 403
+    original = accounts["x"]
+    for row in (identity(), dict(original, suspended=True), dict(original, grants={"rodovnik": False, "additional": False})):
+        accounts["x"] = row
+        assert client.get("/_internal/rodovnik/session", headers=headers).status_code == 403
+    accounts["x"] = original
     change_access(tmp_path / "users", accounts, True, 12)
     from profile_icons import COLORS, ICONS
 
@@ -118,7 +130,9 @@ def test_internal_session_is_private_and_grants_apply_immediately(
         "icon": ICONS["anchor"][1],
         "color": COLORS["orange"][1],
     }
-    directory = client.get("/_internal/rodovnik/accounts", headers=headers).json
+    directory = client.get(
+        "/_internal/rodovnik/accounts", headers=headers
+    ).json
     assert "appearance" not in directory["accounts"][0]
     assert (
         client.get("/_internal/rodovnik/session", headers=headers).json["uid"]
@@ -126,6 +140,18 @@ def test_internal_session_is_private_and_grants_apply_immediately(
     )
     accounts["x"]["grants"]["additional"] = True
     assert client.get("/film").status_code == 200
+    accounts["x"]["grants"]["rodovnik"] = False
+    assert client.get("/film").status_code == 200
+    assert client.get(
+        "/_internal/rodovnik/session", headers=headers
+    ).status_code == 403
+    directory = client.get(
+        "/_internal/rodovnik/accounts", headers=headers
+    ).json
+    assert not directory["accounts"][0]["active"]
+    assert destination("/rodovnik/", accounts["x"], True) == "/"
+    accounts["x"]["grants"]["additional"] = False
+    assert destination("/rodovnik/", accounts["x"], True) == "/blog"
 
 
 def test_no_clock_for_uncertain_or_rejected_mail(tmp_path, monkeypatch):
@@ -416,3 +442,96 @@ def test_recent_rodovnik_confirmation_stays_on_one_device(monkeypatch, tmp_path)
         assert web.confirmed() == {"confirmed": True}
         session["device_id"] = "laptop"
         assert web.confirmed() == {"confirmed": False}
+    intent = "a" * 64
+    with app.test_request_context(
+        "/rodovnik-confirm?exception=1&intent=" + intent, method="POST"
+    ):
+        session["device_id"] = "phone"
+        assert web.confirm().status_code == 303
+        special = redis.set.call_args.args[0]
+        assert special != key
+        proofs = {special: "1"}
+        redis.getdel.side_effect = lambda candidate: proofs.pop(candidate, None)
+    with app.test_request_context("/confirmed?exception=1&intent=" + "b" * 64):
+        session["device_id"] = "phone"
+        assert web.confirmed() == {"exception": False}
+    with app.test_request_context("/confirmed?exception=1&intent=" + intent):
+        session["device_id"] = "laptop"
+        assert web.confirmed() == {"exception": False}
+        session["device_id"] = "phone"
+        assert web.confirmed() == {"exception": True}
+        assert web.confirmed() == {"exception": False}
+
+
+@pytest.mark.parametrize("kino", [True, False])
+@pytest.mark.parametrize("trees", [True, False])
+def test_save_independent_grants(tmp_path, monkeypatch, kino, trees):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from flask import Flask
+
+    import site_web as web
+    from site_access import identity
+
+    app = Flask(__name__)
+    row = identity(restricted=kino, rodovnik=not trees)
+    auth = SimpleNamespace(
+        users={"ana": row},
+        users_file=tmp_path / "users",
+        device_sessions=None,
+        save_users=Mock(),
+    )
+    monkeypatch.setitem(sys.modules, "blueprints.auth_bp", auth)
+    monkeypatch.setattr(web, "current_user", SimpleNamespace(is_admin=True))
+    data = dict(action="grants", uid=row["site_id"], access_form="1")
+    if kino:
+        data["additional"] = "on"
+    if trees:
+        data["rodovnik"] = "on"
+    with app.test_request_context("/admin/rodovnik", method="POST", data=data):
+        assert web.panel.__wrapped__().status_code == 303
+    auth.save_users.assert_called_once()
+    assert row["grants"] == dict(additional=kino, rodovnik=trees)
+    assert destination("/rodovnik/", row, False) != "/rodovnik/"
+
+
+@pytest.mark.parametrize("granted", [True, False])
+def test_opening_mail_uses_current_grant(tmp_path, monkeypatch, granted):
+    import sys
+    import time
+    from types import SimpleNamespace
+
+    import site_lifecycle as life
+    import site_web
+
+    row = dict(site_id="x", emails=["reader@example.test"], is_admin=True)
+    monkeypatch.setitem(
+        sys.modules,
+        "utils",
+        SimpleNamespace(users={"x": row}, users_file=tmp_path / "users"),
+    )
+    monkeypatch.setitem(
+        sys.modules, "mail_jobs", SimpleNamespace(_deliver=None)
+    )
+    monkeypatch.setattr(site_web, "call", lambda *args: {"eligible": True})
+    monkeypatch.setenv("SITE_MAIL_MODE", "fixture")
+    monkeypatch.setenv("SITE_ISOLATED", "1")
+    body = dict(
+        subject="Rodovnik",
+        key="launch-x",
+        text="Tree",
+        html="<p>Tree</p>",
+        with_marinkino=dict(text="Both", html="<p>Both</p>"),
+    )
+    job = dict(
+        id="opening",
+        created_at=time.time(),
+        payload=dict(uid="x", body=body, critical=False),
+    )
+    row["grants"] = {"additional": granted, "rodovnik": True}
+    life.deliver(job)
+    mail = json.loads((tmp_path / "isolated-mail/opening.json").read_text())
+    expected = body["with_marinkino"] if granted else body
+    assert (mail["text"], mail["html"]) == (expected["text"], expected["html"])
